@@ -355,6 +355,7 @@ docs/
   PRIVACY.md               What data is collected, why, retention, owner rights
   TERMS.md                 Subscription terms, support hours, data ownership
   ROADMAP.md               Phases and milestones, kept current
+  VALIDATION.md            Owner interviews, extraction and timing tests, pilot metrics, gates
   CHANGELOG.md             Every release, dated, in plain language
   TESTING.md               Test plan and evidence per release, including rush-hour pilot results
   SUPPORT.md               Common problems and fixes, written for outlet staff

@@ -3,8 +3,8 @@
 | Field | Value |
 | --- | --- |
 | Document | Brand Guide |
-| Version | 1.0 |
-| Status | Locked for pilot, 22 December 2026 |
+| Version | 1.1 |
+| Status | Locked for pilot, 22 December 2026. Name clearance checks recorded 22 December 2026, trademark search pending |
 | Owner | [Abdul Hayy Khan](https://abdulhayykhan.dev) |
 | Related documents | [Blueprint](BLUEPRINT.md), [README](../README.md) |
 
@@ -80,10 +80,10 @@ Warm cafe colours with one clear action colour. Green carries trust and money. A
 | Token | Hex | Use |
 | --- | --- | --- |
 | Deep Green | #073F30 | Logo background, headers, primary dark surface |
-| Mez Green | #0B6B4F | Primary buttons, links, Tap in the wordmark, success |
+| Mez Green | #0B6B4F | Primary buttons, links, success |
 | Tap Amber | #F2A81D | Tap point, highlights, deals, ready state, focus ring |
 | Cream | #FFF7EA | App background, cards on green, warm surfaces |
-| Ink | #12211B | Body text, Mez in the wordmark |
+| Ink | #12211B | Body text |
 | Muted | #5C6B64 | Secondary text, captions, disabled labels |
 | Chili | #D64524 | Late orders, voids, errors, destructive actions only |
 
@@ -170,7 +170,33 @@ MezTap talks like a helpful senior waiter, not like software.
 
 ## 10. Name clearance watchlist
 
-Checked on 22 December 2026 by web search. No exact MezTap restaurant POS and no exact MezTap app on Google Play was found. That is a search result, not a trademark clearance and not proof that the name or any domain is available. Domain registrar, Play Store, social handle, and trademark checks remain pending before any money is spent on the name.
+Name checks were run on 22 December 2026. The results below separate verified facts from pending checks. Nothing here is a trademark clearance, and no money is spent on the name until the pending checks pass and purchase is explicitly approved.
+
+### 10.1 Verified checks, 22 December 2026
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| meztap.com | No registration record found | RDAP lookup at rdap.verisign.com returned HTTP 404, checked twice, with a registered control domain returning a full record on the same endpoint. Registrar price not verified. A 404 does not guarantee the name is registrable, it may be reserved or premium priced at checkout |
+| getmeztap.com | No registration record found | RDAP lookup redirected to rdap.verisign.com and returned HTTP 404. Registrar price not verified, same caveat |
+| meztap.pk | Not registered | PKNIC lookup at pk6.pknic.net.pk returned: Domain not found: meztap.pk. This domain is not registered and may be available for registration to you. PKNIC price Rs 2,100 per year for registrants based in Pakistan, per pknic.net.pk. Reserved or blocked names are only determined at registration time |
+| Google Play | No exact-name MezTap app found | Play search for MezTap on 22 December 2026 returned 30 unrelated near matches and no exact match. Play search is relevance ranked and region dependent, so this does not prove no such app exists anywhere |
+| Facebook handle meztap | Taken | facebook.com/meztap resolves to an existing personal profile with username @meztap. A MezTap Page needs a different username unless the handle is released |
+| Instagram handle meztap | Not verified | No profile found in search, and logged out profile checks returned no public data. A missing profile does not prove availability, platforms reserve names. Recheck from a logged in account |
+| Threads handle meztap | Not verified | No profile found in search, logged out check inconclusive. Threads usernames follow Instagram usernames, recheck together |
+| TikTok handle meztap | Not verified | No profile found in search, profile page returned no extractable data. Availability is not verified |
+
+### 10.2 Pakistan trademark route, pending
+
+No search of the Pakistan trademark register has been done yet. The route, verified from IPO-Pakistan pages at ipo.gov.pk on 22 December 2026:
+
+- Official body: Intellectual Property Organization of Pakistan, Trade Marks Registry, Karachi.
+- A free official online search is not confirmed live. Secondary sources report E-Search listed as coming soon in late 2026. Direct confirmation is pending. The online Trade Marks Journal lists accepted applications only and is not the full register.
+- Proper search: Form TM-55 under Rule 87, Rs 1,000 for one mark in one class, paid by Pay Order or Bank Draft to Director General, IPO-Pakistan. Published average search report time is fifteen days.
+- Relevant classes: Class 9 for downloadable software and cash registers, Class 35 for business services to cafes, Class 42 for hosted software and software development. Each class is a separate search and application, so a three-class TM-55 search costs Rs 3,000 in official fees.
+- Filing, if MezTap proceeds: Form TM-1 at Rs 3,000 per class, registration fee Form TM-11 at Rs 9,000 per class, Rs 12,000 official fees per class from filing to registration before agent or lawyer fees. Registration lasts 10 years from filing, renewable.
+- A clear search does not guarantee registration. The Registry examines after filing and third parties can oppose after publication. A trademark lawyer reviews before filing, and before charging customers.
+
+### 10.3 Close names watchlist
 
 Close names already in or near this market:
 
@@ -180,6 +206,7 @@ Close names already in or near this market:
 | [Mezbaan](https://kova.mezbaanapp.com/business-and-payments) | Restaurant technology platform in Pakistan, listed from PKR 4,000 per month | Same country and same buyers, with a similar opening sound |
 | [MezaTap](https://www.mezatap.com/developers) | Loyalty connection for tills and POS products | One extra letter, and it sits next to POS products |
 | [MiseTap](https://misetap.com/) | Restaurant platform for India | Similar sound and the same restaurant workflow, in a neighbouring market |
+| MEZ-TAP LTD | UK company number 10761423, incorporated 9 May 2017, licenced restaurants, Ormskirk, Lancashire. Active with proposal to strike off when checked 22 December 2026 | Near identical name in restaurants, outside Pakistan. Does not block Pakistan use on its own, matters if MezTap expands abroad |
 
 Differentiation rules that follow from this list:
 
@@ -209,3 +236,4 @@ Every new brand asset is added to this register in the same commit that adds the
 | Version | Date | Change |
 | --- | --- | --- |
 | 1.0 | 22 December 2026 | First brand guide: idea, name rules, tap target logo, Plus Jakarta Sans wordmark with amber dot, colour with measured contrast, typography, voice, applications, misuse, name clearance watchlist, asset register |
+| 1.1 | 22 December 2026 | Name clearance evidence recorded in section 10: domains, Google Play, social handles, IPO-Pakistan trademark route, MEZ-TAP LTD added to watchlist. No clearance claimed, trademark search pending |
