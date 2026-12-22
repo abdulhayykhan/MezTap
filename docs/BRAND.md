@@ -19,8 +19,9 @@
 7. Brand in the product
 8. Brand applications
 9. Misuse
-10. Asset register
-11. Change log
+10. Name clearance watchlist
+11. Asset register
+12. Change log
 
 ## 1. Brand idea
 
@@ -207,4 +208,4 @@ Every new brand asset is added to this register in the same commit that adds the
 
 | Version | Date | Change |
 | --- | --- | --- |
-| 1.0 | 22 December 2026 | First brand guide: idea, name rules, logo, colour with measured contrast, typography, voice, applications, misuse, name clearance watchlist, asset register |
+| 1.0 | 22 December 2026 | First brand guide: idea, name rules, tap target logo, Plus Jakarta Sans wordmark with amber dot, colour with measured contrast, typography, voice, applications, misuse, name clearance watchlist, asset register |
