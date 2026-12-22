@@ -1,5 +1,7 @@
 # MezTap
 
+![MezTap](assets/brand/meztap-logo-horizontal.svg)
+
 **Table se kitchen tak, aik tap mein.**
 
 MezTap is a mobile-first POS and restaurant operating system for small cafes and fast food outlets in Pakistan. It is set up once in about 10 minutes from a photo of the menu, then run every day from the phones the staff already have. The same app expands on tablet, desktop, and laptop.
@@ -15,6 +17,7 @@ Proper documentation is a product requirement. Every feature, screen, workflow, 
 | Document | Status |
 | --- | --- |
 | [Blueprint](docs/BLUEPRINT.md) | Locked, 22 December 2026 |
+| [Brand Guide](docs/BRAND.md) | Locked, 22 December 2026 |
 | PRD | Planned |
 | Architecture | Planned |
 | Design | Planned |

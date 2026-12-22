@@ -344,6 +344,7 @@ Proper documentation is a product requirement, not an afterthought. Every featur
 README.md                  Product overview, status, screenshots, documentation index
 docs/
   BLUEPRINT.md             This document, the single source of product truth
+  BRAND.md                 Brand guide: logo, colour, typography, voice, asset register
   PRD.md                   Requirements per phase, with acceptance criteria
   ARCHITECTURE.md          System design, data model, offline and sync design
   DESIGN.md                Design system with exact verified values, mobile first
