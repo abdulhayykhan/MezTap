@@ -53,8 +53,10 @@ export class SupabaseAdapter implements SyncAdapter {
 }
 
 export function createSyncAdapter(): SyncAdapter {
-  const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
-  const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
+  const url = (import.meta.env.VITE_SUPABASE_URL ?? import.meta.env.NEXT_PUBLIC_SUPABASE_URL) as string | undefined
+  const anonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY ?? import.meta.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) as
+    | string
+    | undefined
   const outletId = import.meta.env.VITE_OUTLET_ID as string | undefined
   if (url && anonKey && outletId) return new SupabaseAdapter(url, anonKey, outletId)
   return new LocalOnlyAdapter()
