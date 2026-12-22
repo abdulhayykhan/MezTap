@@ -8,13 +8,11 @@ const STATE_KEY = 'app-state-v1'
 let dbPromise: Promise<IDBPDatabase> | null = null
 
 function db(): Promise<IDBPDatabase> {
-  if (!dbPromise) {
-    dbPromise = openDB(DB_NAME, 1, {
-      upgrade(database) {
-        if (!database.objectStoreNames.contains(STORE)) database.createObjectStore(STORE)
-      },
-    })
-  }
+  dbPromise ??= openDB(DB_NAME, 1, {
+    upgrade(database) {
+      if (!database.objectStoreNames.contains(STORE)) database.createObjectStore(STORE)
+    },
+  })
   return dbPromise
 }
 

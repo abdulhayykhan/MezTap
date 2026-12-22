@@ -12,7 +12,7 @@ function download(filename: string, content: string, type: string): void {
 
 function csvCell(value: string | number): string {
   const text = String(value)
-  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+  return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text
 }
 
 /** Owner data export. PIN hashes are never exported. */

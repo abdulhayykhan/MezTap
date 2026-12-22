@@ -2,14 +2,58 @@
 const CACHE = 'meztap-shell-v1'
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/icon.svg']
 
+async function installShell() {
+  const cache = await caches.open(CACHE)
+  await cache.addAll(SHELL)
+  await self.skipWaiting()
+}
+
+async function activateShell() {
+  const keys = await caches.keys()
+  await Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))
+  await self.clients.claim()
+}
+
+async function cacheResponse(request, response) {
+  try {
+    const cache = await caches.open(CACHE)
+    await cache.put(request, response)
+  } catch {
+    // A failed cache write must never break the network response.
+  }
+}
+
+async function fetchAndCache(request, cached) {
+  try {
+    const response = await fetch(request)
+    if (response.ok) {
+      await cacheResponse(request, response.clone())
+    }
+    return response
+  } catch {
+    return cached
+  }
+}
+
+async function handleFetch(request) {
+  if (request.mode === 'navigate') {
+    try {
+      return await fetch(request)
+    } catch {
+      return caches.match('/index.html')
+    }
+  }
+  const cached = await caches.match(request)
+  const network = fetchAndCache(request, cached)
+  return cached || network
+}
+
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()))
+  event.waitUntil(installShell())
 })
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
-  )
+  event.waitUntil(activateShell())
 })
 
 self.addEventListener('fetch', (event) => {
@@ -17,22 +61,5 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return
   const url = new URL(request.url)
   if (url.origin !== self.location.origin) return
-  if (request.mode === 'navigate') {
-    event.respondWith(fetch(request).catch(() => caches.match('/index.html')))
-    return
-  }
-  event.respondWith(
-    caches.match(request).then((cached) => {
-      const network = fetch(request)
-        .then((response) => {
-          if (response.ok) {
-            const copy = response.clone()
-            caches.open(CACHE).then((cache) => cache.put(request, copy))
-          }
-          return response
-        })
-        .catch(() => cached)
-      return cached || network
-    }),
-  )
+  event.respondWith(handleFetch(request))
 })

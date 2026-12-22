@@ -27,8 +27,8 @@ export class LocalOnlyAdapter implements SyncAdapter {
  */
 export class SupabaseAdapter implements SyncAdapter {
   readonly mode = 'supabase' as const
-  private client: SupabaseClient
-  private outletId: string
+  private readonly client: SupabaseClient
+  private readonly outletId: string
 
   constructor(url: string, anonKey: string, outletId: string) {
     this.client = createClient(url, anonKey)

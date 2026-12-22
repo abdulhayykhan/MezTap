@@ -20,8 +20,9 @@
 8. Desktop and tablet expansion
 9. Kitchen screen
 10. States: empty, loading, error, offline
-11. Accessibility
-12. Change log
+11. Language
+12. Accessibility
+13. Change log
 
 ## 1. Design principles
 
@@ -174,7 +175,14 @@ The same PWA expands on a larger screen:
 - **Offline** is a normal state, not an error. The sync dot turns yellow, billing continues, and unsynced bill count is visible to the owner. Print failure never blocks billing.
 - **Destructive actions** such as void require a reason and the right PIN, and use chili only for the destructive button.
 
-## 11. Accessibility
+## 11. Language
+
+- App text is Roman Urdu by default, English one toggle away (Decisions D-21). Toggle lives in Settings and on sign-in and setup. The choice is stored on the device, per device.
+- Cafe-standard words stay English in both languages: Order, Table, Kitchen, Bill, Menu, Cash, Card, Discount, Hisaab. Buttons keep their size and position in both languages, so muscle memory survives a language switch.
+- Every user-facing string goes through the translation layer in `app/src/lib/i18n.tsx`. New screens add both languages in the same change. Printed receipts and KOTs are not translated.
+- Documentation stays English.
+
+## 12. Accessibility
 
 - Normal text contrast is at least 4.5 to 1, measured in the Brand Guide section 4.1.
 - Touch targets are at least 48 px. Primary actions are larger.
@@ -182,9 +190,10 @@ The same PWA expands on a larger screen:
 - Text scales with system font size without breaking the order flow.
 - Focus ring uses Tap Amber and is always visible for keyboard use on desktop.
 
-## 12. Change log
+## 13. Change log
 
 | Version | Date | Change |
 | --- | --- | --- |
 | 1.0 | 22 December 2026 | First design system: principles, colour and type tokens from the Brand Guide, 4-tab mobile navigation, touch targets and tiles, components, screen patterns, desktop expansion, kitchen screen, states, accessibility |
+| 1.1 | 22 December 2026 | Language section added: Roman Urdu default, English toggle, per-device storage, Decisions D-21 |
 

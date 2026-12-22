@@ -22,10 +22,10 @@ interface Store {
 
 const StoreContext = createContext<Store | null>(null)
 
-export function StoreProvider({ children }: { children: ReactNode }) {
+export function StoreProvider({ children }: Readonly<{ children: ReactNode }>) {
   const [state, setState] = useState<AppState>(() => emptyState())
   const [ready, setReady] = useState(false)
-  const [staff, setStaffState] = useState<Staff | null>(null)
+  const [staff, setStaff] = useState<Staff | null>(null)
   const [online, setOnline] = useState(() => navigator.onLine)
   const adapter = useMemo(() => createSyncAdapter(), [])
   const stateRef = useRef(state)
@@ -34,15 +34,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [state])
 
   useEffect(() => {
-    loadState().then((saved) => {
-      if (saved) {
-        setState(saved)
-        const staffId = sessionStorage.getItem('meztap-staff-id')
-        const found = saved.staff.find((s) => s.id === staffId && s.active)
-        if (found) setStaffState(found)
-      }
-      setReady(true)
-    })
+    void loadState()
+      .then((saved) => {
+        if (saved) {
+          setState(saved)
+          const staffId = sessionStorage.getItem('meztap-staff-id')
+          const found = saved.staff.find((s) => s.id === staffId && s.active)
+          if (found) setStaff(found)
+        }
+        setReady(true)
+      })
+      .catch(() => {
+        setReady(true)
+      })
   }, [])
 
   useEffect(() => {
@@ -73,15 +77,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const replaceState = useCallback(
     (next: AppState) => {
-      setStaffState(null)
+      setStaff(null)
       sessionStorage.removeItem('meztap-staff-id')
       persist(next)
     },
     [persist],
   )
 
-  const setStaff = useCallback((next: Staff | null) => {
-    setStaffState(next)
+  const setStaffWithSession = useCallback((next: Staff | null) => {
+    setStaff(next)
     if (next) sessionStorage.setItem('meztap-staff-id', next.id)
     else sessionStorage.removeItem('meztap-staff-id')
   }, [])
@@ -132,19 +136,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (online && ready) void syncNow()
   }, [online, ready, syncNow])
 
-  const value: Store = {
-    state,
-    ready,
-    staff,
-    online,
-    syncMode: adapter.mode,
-    pendingCount: pendingEntries(state.outbox).length,
-    setStaff,
-    update,
-    replaceState,
-    audit,
-    syncNow,
-  }
+  const value = useMemo<Store>(
+    () => ({
+      state,
+      ready,
+      staff,
+      online,
+      syncMode: adapter.mode,
+      pendingCount: pendingEntries(state.outbox).length,
+      setStaff: setStaffWithSession,
+      update,
+      replaceState,
+      audit,
+      syncNow,
+    }),
+    [state, ready, staff, online, adapter.mode, setStaffWithSession, update, replaceState, audit, syncNow],
+  )
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
 }

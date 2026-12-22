@@ -26,6 +26,7 @@ MezTap runs on the phone you already have. It also works on a tablet, desktop, a
 - Green dot means saved and synced. Yellow dot means saved on this phone and waiting to sync. Keep working. Billing does not stop when the internet goes.
 - Enter your 4 digit PIN to switch person on a shared phone. Staff do not need email or password.
 - Demo outlet mode is for testing and training. It says demo on screen and uses a seed menu. Never take a real customer bill in demo mode.
+- App text is Roman Urdu by default. To read English, tap English on the sign-in screen, in setup, or in Settings. Tap Roman Urdu to switch back. Each phone remembers its own choice, so the waiter phone and owner phone can differ. Words like Order, Table, Kitchen, Bill, Menu, Cash, Card, Discount, and Hisaab stay the same in both.
 
 On desktop, the bill stays open in a side panel, and keyboard shortcuts help with search, quantity, discount, and payment. Nothing is desktop-only.
 
@@ -152,3 +153,4 @@ You do not edit prices, see reports, or see day totals. If a price looks wrong, 
 | Version | Date | Change |
 | --- | --- | --- |
 | 1.0 | 22 December 2026 | First user guide for owner, counter, waiter, and kitchen, simple English, Phase 1 built and not yet pilot tested |
+| 1.1 | 22 December 2026 | Language note added: Roman Urdu default in the app, English toggle, per-device choice, Decisions D-21 |

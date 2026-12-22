@@ -12,7 +12,9 @@
 
 1. How this changelog works
 2. 22 December 2026, Phase 1 build
-3. Change log
+3. 22 December 2026, SonarCloud quality gate fix
+4. 22 December 2026, Roman Urdu default with English toggle
+5. Change log
 
 ## 1. How this changelog works
 
@@ -53,7 +55,17 @@ Known limits, stated plainly:
 - Phase 1 offline guarantee: each device keeps billing offline and merges on reconnect. Guaranteed kitchen delivery during a full internet cut through a local relay is a Phase 2 evaluation.
 - Free tier infrastructure can pause under quota. Paid infrastructure is budgeted from subscription revenue before public launch and before charging.
 
-## 3. Change log
+## 3. 22 December 2026, SonarCloud quality gate fix
+
+The first SonarCloud analysis of the repo reported 112 issues and a failing quality gate on reliability and security. The two bugs and the one vulnerability were in the real app and are fixed in code: unhandled promises in the service worker and the store provider are now awaited and caught, and ID generation no longer uses `Math.random`, it uses `crypto.randomUUID` with a `crypto.getRandomValues` fallback. The remaining app code smells, including readonly props, nested ternaries, and cognitive complexity in the main screens, were fixed by refactoring without changing behaviour.
+
+Analysis scope is now declared in `sonar-project.properties` at the repo root. Sources are `app/src` and `app/public`, tests are `app/src/tests`. The `prototype/` folder is excluded because it is design reference only per Decisions D-20, it is not deployed, tested, or shipped, so its demo code should not decide the product quality gate. The `supabase/` folder is excluded because it holds a database migration that is reviewed as database code, not PL/SQL application code. This scoping does not hide any app issue, every issue in the shipped app was fixed in code.
+
+## 4. 22 December 2026, Roman Urdu default with English toggle
+
+App text is now Roman Urdu by default, with an English toggle in Settings and on the sign-in and setup screens. The choice is stored on the device, so each phone can differ. Cafe-standard words stay English in both languages: Order, Table, Kitchen, Bill, Menu, Cash, Card, Discount, and Hisaab stays Hisaab. Printed receipts and KOTs are unchanged. Documentation stays English. Recorded as Decisions D-21, closing OD-03.
+
+## 5. Change log
 
 | Version | Date | Change |
 | --- | --- | --- |

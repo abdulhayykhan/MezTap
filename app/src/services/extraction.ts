@@ -27,7 +27,7 @@ class ManualOnlyProvider implements ExtractionProvider {
 
 class HttpVisionProvider implements ExtractionProvider {
   readonly configured = true
-  private endpoint: string
+  private readonly endpoint: string
   constructor(endpoint: string) {
     this.endpoint = endpoint
   }
@@ -57,6 +57,57 @@ export function createExtractionProvider(): ExtractionProvider {
   return endpoint ? new HttpVisionProvider(endpoint) : new ManualOnlyProvider()
 }
 
+function isDigit(char: string): boolean {
+  return char >= '0' && char <= '9'
+}
+
+function isSeparator(char: string): boolean {
+  return char === ',' || char === ' ' || char === '\t' || char === '\r' || char === '\f' || char === '\v'
+}
+
+function stripTrailingSeparators(value: string): string {
+  let end = value.length
+  while (end > 0 && isSeparator(value[end - 1])) end -= 1
+  return value.slice(0, end)
+}
+
+/**
+ * Split a trailing price off a menu line without a backtracking regex.
+ * Accepts forms like "Zinger Burger, 450", "Chai 100", "Burger Rs 450"
+ * and "Burger Rs. 450.50". Returns null when there is no trailing price.
+ */
+function splitTrailingPrice(line: string): { name: string; priceRupees: number } | null {
+  let numberStart = line.length
+  while (numberStart > 0 && isDigit(line[numberStart - 1])) numberStart -= 1
+  if (numberStart === line.length) return null
+  if (numberStart > 1 && line[numberStart - 1] === '.' && isDigit(line[numberStart - 2])) {
+    let integerStart = numberStart - 1
+    while (integerStart > 0 && isDigit(line[integerStart - 1])) integerStart -= 1
+    numberStart = integerStart
+  } else if (numberStart > 0 && line[numberStart - 1] === '.') {
+    return null
+  }
+  if (numberStart === 0) return null
+
+  const prefix = line.slice(0, numberStart)
+  const core = stripTrailingSeparators(prefix)
+  const hadSeparator = core.length < prefix.length
+  const lowerCore = core.toLowerCase()
+  let currencyLength = 0
+  if (lowerCore.endsWith('rs.')) currencyLength = 3
+  else if (lowerCore.endsWith('rs')) currencyLength = 2
+  if (currencyLength > 0) {
+    const beforeCurrency = core.slice(0, core.length - currencyLength)
+    if (beforeCurrency.length > 0 && isSeparator(beforeCurrency[beforeCurrency.length - 1])) {
+      return { name: stripTrailingSeparators(beforeCurrency), priceRupees: Math.round(Number(line.slice(numberStart))) }
+    }
+    if (!hadSeparator) return null
+  } else if (!hadSeparator) {
+    return null
+  }
+  return { name: core, priceRupees: Math.round(Number(line.slice(numberStart))) }
+}
+
 /** Parse a pasted menu list. One item per line: Name, 450 or Name 450. */
 export function parseBulkMenu(text: string, defaultCategory: string): ExtractedRow[] {
   return text
@@ -64,13 +115,13 @@ export function parseBulkMenu(text: string, defaultCategory: string): ExtractedR
     .map((line) => line.trim())
     .filter(Boolean)
     .map((line, index) => {
-      const match = line.match(/^(.*?)[,\s]+(?:rs\.?\s*)?(\d+(?:\.\d+)?)\s*$/i)
-      if (match) {
+      const parsed = splitTrailingPrice(line)
+      if (parsed) {
         return {
           id: `bulk-${index}`,
           category: defaultCategory,
-          name: match[1].replace(/,$/, '').trim(),
-          priceRupees: Math.round(Number(match[2])),
+          name: parsed.name,
+          priceRupees: parsed.priceRupees,
           confidence: 1,
           confirmed: false,
         }

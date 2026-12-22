@@ -132,7 +132,8 @@ MezTap talks like a helpful senior waiter, not like software.
 - Short sentences. One idea per line.
 - Plain words: bill, table, kitchen, cash, udhaar, hisaab. Never invoice workflow, synchronisation status, or transaction ledger in staff-facing copy.
 - Errors say what happened and what to do: Printer nahi mila. Bill save ho gaya hai, dobara print kar lein. The English equivalent keeps the same structure.
-- Product copy is English by default with clear icons. The Roman Urdu label toggle is an open decision in the Blueprint, section 17. Tagline and sales material may use Roman Urdu.
+- App copy is Roman Urdu by default with an English toggle in Settings and on sign-in and setup (Decisions D-21). The choice is stored per device. Cafe-standard words stay English in both languages: Order, Table, Kitchen, Bill, Menu, Cash, Card, Discount, and Hisaab stays Hisaab. Examples: Kitchen mein bhejo, Bill banao, Table khaali hai, Aaj ki sale, Din band karo, Udhaar likho.
+- Documentation, repo copy, and formal material stay English. Tagline and sales material may use Roman Urdu.
 - Never blame the user. Never use technical error codes in staff-facing messages.
 - Numbers before adjectives. Live in 10 minutes beats blazing fast onboarding.
 

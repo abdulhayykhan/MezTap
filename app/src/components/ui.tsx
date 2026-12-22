@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from 'react'
 import { PinRateLimiter, verifyPin } from '../lib/pin'
+import { useLang } from '../lib/i18n'
 import { useStore } from '../store/state'
 import type { Role } from '../types'
 
-export function Logo({ size = 40 }: { size?: number }) {
+export function Logo({ size = 40 }: Readonly<{ size?: number }>) {
   return (
     <span className="inline-flex items-center gap-2">
       <img src="/icons/icon.svg" alt="" width={size} height={size} className="rounded-[22%]" />
@@ -14,7 +15,7 @@ export function Logo({ size = 40 }: { size?: number }) {
   )
 }
 
-export function PrimaryButton(props: { children: ReactNode; onClick?: () => void; disabled?: boolean; className?: string }) {
+export function PrimaryButton(props: Readonly<{ children: ReactNode; onClick?: () => void; disabled?: boolean; className?: string }>) {
   return (
     <button
       type="button"
@@ -27,7 +28,7 @@ export function PrimaryButton(props: { children: ReactNode; onClick?: () => void
   )
 }
 
-export function GhostButton(props: { children: ReactNode; onClick?: () => void; disabled?: boolean; className?: string }) {
+export function GhostButton(props: Readonly<{ children: ReactNode; onClick?: () => void; disabled?: boolean; className?: string }>) {
   return (
     <button
       type="button"
@@ -40,7 +41,7 @@ export function GhostButton(props: { children: ReactNode; onClick?: () => void; 
   )
 }
 
-export function Chip(props: { children: ReactNode; active?: boolean; onClick?: () => void }) {
+export function Chip(props: Readonly<{ children: ReactNode; active?: boolean; onClick?: () => void }>) {
   return (
     <button
       type="button"
@@ -54,7 +55,7 @@ export function Chip(props: { children: ReactNode; active?: boolean; onClick?: (
   )
 }
 
-export function Field(props: { label: string; children: ReactNode; hint?: string }) {
+export function Field(props: Readonly<{ label: string; children: ReactNode; hint?: string }>) {
   return (
     <label className="block">
       <span className="mb-1 block text-sm font-semibold text-ink">{props.label}</span>
@@ -67,23 +68,28 @@ export function Field(props: { label: string; children: ReactNode; hint?: string
 export const inputClass =
   'min-h-12 w-full rounded-xl border border-deep/20 bg-white px-3 text-base text-ink placeholder:text-muted-brand'
 
-export function Sheet(props: { title: string; onClose: () => void; children: ReactNode }) {
+export function Sheet(props: Readonly<{ title: string; onClose: () => void; children: ReactNode }>) {
+  const { t } = useLang()
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-deep/50 p-0 sm:items-center sm:p-4" role="dialog" aria-label={props.title}>
+    <dialog
+      open
+      aria-label={props.title}
+      className="fixed inset-0 z-50 m-0 flex h-full max-h-none w-full max-w-none items-end justify-center border-0 bg-deep/50 p-0 text-inherit sm:items-center sm:p-4"
+    >
       <div className="max-h-[92svh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-cream p-5 shadow-xl sm:rounded-3xl">
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 className="font-display text-xl font-extrabold text-deep">{props.title}</h2>
-          <button type="button" onClick={props.onClose} aria-label="Close" className="min-h-12 min-w-12 rounded-full bg-white text-lg font-bold">
+          <button type="button" onClick={props.onClose} aria-label={t('Close', 'Band karein')} className="min-h-12 min-w-12 rounded-full bg-white text-lg font-bold">
             x
           </button>
         </div>
         {props.children}
       </div>
-    </div>
+    </dialog>
   )
 }
 
-export function EmptyState(props: { title: string; text: string; action?: ReactNode }) {
+export function EmptyState(props: Readonly<{ title: string; text: string; action?: ReactNode }>) {
   return (
     <div className="rounded-3xl border border-dashed border-deep/25 bg-white/70 p-6 text-center">
       <p className="font-display text-lg font-bold text-deep">{props.title}</p>
@@ -96,7 +102,8 @@ export function EmptyState(props: { title: string; text: string; action?: ReactN
 const limiter = new PinRateLimiter()
 
 /** Ask for a manager or owner PIN. Calls onOk only after a correct PIN. */
-export function ManagerPinSheet(props: { title: string; onClose: () => void; onOk: (staffName: string) => void }) {
+export function ManagerPinSheet(props: Readonly<{ title: string; onClose: () => void; onOk: (staffName: string) => void }>) {
+  const { t } = useLang()
   const { state } = useStore()
   const [pin, setPin] = useState('')
   const [error, setError] = useState('')
@@ -104,7 +111,7 @@ export function ManagerPinSheet(props: { title: string; onClose: () => void; onO
 
   async function submit() {
     if (limiter.locked) {
-      setError('Too many wrong PINs. Wait one minute and try again.')
+      setError(t('Too many wrong PINs. Wait one minute and try again.', 'Bohat dafa ghalat PIN laga. Aik minute ruk kar phir koshish karein.'))
       return
     }
     for (const person of managers) {
@@ -115,14 +122,14 @@ export function ManagerPinSheet(props: { title: string; onClose: () => void; onO
       }
     }
     limiter.recordFailure()
-    setError('Wrong PIN. Ask the manager or owner.')
+    setError(t('Wrong PIN. Ask the manager or owner.', 'PIN ghalat hai. Manager ya malik se poochein.'))
     setPin('')
   }
 
   return (
     <Sheet title={props.title} onClose={props.onClose}>
-      <p className="mb-3 text-sm text-muted-brand">A manager or owner PIN is needed for this.</p>
-      <Field label="Manager PIN">
+      <p className="mb-3 text-sm text-muted-brand">{t('A manager or owner PIN is needed for this.', 'Is ke liye manager ya malik ka PIN chahiye.')}</p>
+      <Field label={t('Manager PIN', 'Manager ka PIN')}>
         <input
           className={inputClass}
           inputMode="numeric"
@@ -131,12 +138,12 @@ export function ManagerPinSheet(props: { title: string; onClose: () => void; onO
           type="password"
           value={pin}
           onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
-          placeholder="4 digit PIN"
+          placeholder={t('4 digit PIN', '4 number ka PIN')}
         />
       </Field>
       {error ? <p className="mt-2 text-sm font-semibold text-chili">{error}</p> : null}
       <PrimaryButton className="mt-4 w-full" disabled={pin.length !== 4} onClick={() => void submit()}>
-        Confirm
+        {t('Confirm', 'Confirm karein')}
       </PrimaryButton>
     </Sheet>
   )
@@ -148,4 +155,17 @@ export const ROLE_LABELS: Record<Role, string> = {
   counter: 'Counter',
   waiter: 'Waiter',
   kitchen: 'Kitchen',
+}
+
+export const ROLE_LABELS_UR: Record<Role, string> = {
+  owner: 'Malik',
+  manager: 'Manager',
+  counter: 'Counter',
+  waiter: 'Waiter',
+  kitchen: 'Kitchen',
+}
+
+/** Role label in the current language. Pass t from useLang(). */
+export function roleLabel(role: Role, t: (english: string, romanUrdu: string) => string): string {
+  return t(ROLE_LABELS[role], ROLE_LABELS_UR[role])
 }

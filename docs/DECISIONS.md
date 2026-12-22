@@ -177,13 +177,21 @@ Rules:
 - Alternatives rejected: Maintaining the prototype as a parallel test or demo surface. Reporting prototype timings as product evidence.
 
 
+### D-21: Roman Urdu app text by default, English toggle
+
+- Date: 22 December 2026
+- Decision: App text is Roman Urdu by default, with an English toggle in Settings and on the sign-in and setup screens. The choice is stored on the device, so each phone can differ. Cafe-standard words stay English in both languages: Order, Table, Kitchen, Bill, Menu, Cash, Card, Discount, and Hisaab stays Hisaab. Examples: Kitchen mein bhejo, Bill banao, Table khaali hai, Aaj ki sale, Din band karo, Udhaar likho, Internet nahi hai, bill phir bhi banega. Printed receipts and KOTs stay as they are. Documentation stays English.
+- Reason: Waiters and counter staff in small cafes read Roman Urdu faster than formal English, and speed in the rush is the product. Owners who prefer English switch once and the device remembers.
+- This closes OD-03, which asked for an explicit yes before adding the toggle. The yes was given on 22 December 2026, with Roman Urdu as the default rather than an option.
+- Alternatives rejected: English-only app copy. Urdu script as the default, which needs Nastaliq rendering care and is slower for staff who type and read Roman Urdu daily. It can be evaluated later if pilot staff ask for it.
+
 ## 3. Open decisions
 
 | ID | Decision needed | Needed before | Notes |
 | --- | --- | --- | --- |
 | OD-01 | Buy a domain, and which one | Deferred by the owner on 22 December 2026 until after finals and year-end payments, January 2027 | meztap.com, getmeztap.com, and meztap.pk showed no registration record on 22 December 2026. Confirm registrar price and premium status at checkout before buying. No purchase without explicit approval |
 | OD-02 | Repository visibility | Scaling or charging | Public for portfolio with a proprietary licence, or private while unlaunched. Lawyer review before charging |
-| OD-03 | Roman Urdu in-app label toggle | Before adding the toggle | Project copy is English by default. Needs an explicit yes |
+| OD-03 | Roman Urdu in-app label toggle | Closed 22 December 2026 | Decided as D-21: Roman Urdu default with English toggle, stored per device |
 | OD-04 | Pilot outlets | Pilot | 5 candidate cafes or fast food outlets with warm introductions |
 | OD-05 | Printer priority | Pilot hardening | Bluetooth thermal first or LAN first, from pilot outlet hardware |
 | OD-06 | Final pricing | First paying outlet | Rs 999 Counter is a hypothesis until 10 owners react |
@@ -197,4 +205,5 @@ Rules:
 | 1.0 | 22 December 2026 | Decision log seeded with D-01 to D-16 and open decisions OD-01 to OD-08 |
 | 1.1 | 22 December 2026 | D-17 added: free deployment on Vercel Hobby for prototype and free pilot, portable static PWA with Supabase backend, re-evaluate Vercel Pro versus Cloudflare Pages before charging |
 | 1.2 | 22 December 2026 | D-18 to D-20 added: final Phase 1 product build now with validation alongside, pitch and marketing through product videos, testing on the final MVP itself with prototype as design reference only |
+| 1.3 | 22 December 2026 | D-21 added: Roman Urdu app text by default with English toggle, OD-03 closed |
 

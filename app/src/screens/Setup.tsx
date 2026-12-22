@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useStore } from '../store/state'
 import type { Category, MenuItem, PaymentMethod, Role, Staff } from '../types'
-import { Chip, Field, GhostButton, Logo, PrimaryButton, ROLE_LABELS, inputClass } from '../components/ui'
+import { Chip, Field, GhostButton, Logo, PrimaryButton, ROLE_LABELS, inputClass, roleLabel } from '../components/ui'
+import { LanguageToggle, useLang } from '../lib/i18n'
 import { TAX_PRESETS } from '../lib/tax'
 import { formatRs, rupeesToPaisa } from '../lib/money'
 import { newId } from '../lib/ids'
@@ -10,9 +11,36 @@ import { MENU_TEMPLATES, demoState } from '../store/seed'
 import { createExtractionProvider, parseBulkMenu, type ExtractedRow } from '../services/extraction'
 import type { Nav } from './Orders'
 
-const STEPS = ['Outlet', 'Menu', 'Tables and staff', 'Payments', 'Test order']
+const STEPS: { label: string; labelUr: string }[] = [
+  { label: 'Outlet', labelUr: 'Outlet' },
+  { label: 'Menu', labelUr: 'Menu' },
+  { label: 'Tables and staff', labelUr: 'Table aur staff' },
+  { label: 'Payments', labelUr: 'Payment' },
+  { label: 'Test order', labelUr: 'Test Order' },
+]
 
-export default function Setup({ nav }: { nav: Nav }) {
+interface StaffDraft {
+  id: string
+  name: string
+  role: Role
+  pin: string
+}
+
+function paymentMethodLabel(method: PaymentMethod, t: (english: string, romanUrdu: string) => string): string {
+  if (method === 'cash') return t('Cash', 'Cash')
+  if (method === 'card') return t('Card', 'Card')
+  if (method === 'jazzcash') return t('JazzCash', 'JazzCash')
+  if (method === 'easypaisa') return t('Easypaisa', 'Easypaisa')
+  if (method === 'raast') return t('Raast QR', 'Raast QR')
+  return method[0].toUpperCase() + method.slice(1)
+}
+
+function toggledPaymentMethods(methods: PaymentMethod[], method: PaymentMethod): PaymentMethod[] {
+  return methods.includes(method) ? methods.filter((m) => m !== method) : [...methods, method]
+}
+
+export default function Setup({ nav }: Readonly<{ nav: Nav }>) {
+  const { t } = useLang()
   const { state, update, replaceState } = useStore()
   const [step, setStep] = useState(state.setupStep || 0)
   const [outlet, setOutlet] = useState(state.outlet)
@@ -22,11 +50,11 @@ export default function Setup({ nav }: { nav: Nav }) {
   const [photoUrl, setPhotoUrl] = useState('')
   const [menuMessage, setMenuMessage] = useState('')
   const [tableCount, setTableCount] = useState(10)
-  const [staffDraft, setStaffDraft] = useState<{ name: string; role: Role; pin: string }[]>([
-    { name: '', role: 'owner', pin: '' },
-    { name: '', role: 'counter', pin: '' },
-    { name: '', role: 'waiter', pin: '' },
-    { name: '', role: 'kitchen', pin: '' },
+  const [staffDraft, setStaffDraft] = useState<StaffDraft[]>([
+    { id: 'staff-owner', name: '', role: 'owner', pin: '' },
+    { id: 'staff-counter', name: '', role: 'counter', pin: '' },
+    { id: 'staff-waiter', name: '', role: 'waiter', pin: '' },
+    { id: 'staff-kitchen', name: '', role: 'kitchen', pin: '' },
   ])
   const provider = useMemo(() => createExtractionProvider(), [])
   const allConfirmed = rows.length > 0 && rows.every((row) => row.confirmed && row.name.trim() && row.priceRupees > 0)
@@ -43,15 +71,15 @@ export default function Setup({ nav }: { nav: Nav }) {
     if (!file) return
     setPhotoUrl(URL.createObjectURL(file))
     if (!provider.configured) {
-      setMenuMessage('Menu photo reading is not connected yet, so nothing was read from this photo. Add items by typing or paste your menu list below. Every row still needs your confirmation.')
+      setMenuMessage(t('Menu photo reading is not connected yet, so nothing was read from this photo. Add items by typing or paste your menu list below. Every row still needs your confirmation.', 'Menu ki photo parhna abhi connect nahi hai, is liye is photo se kuch nahi parha gaya. Cheezein type karke add karein ya neeche apni Menu list paste karein. Har row ko aap ko confirm karna hoga.'))
       return
     }
     try {
       const extracted = await provider.extract(file)
       setRows(extracted)
-      setMenuMessage('Check every row. Rows marked Check are low confidence. Nothing goes live until you confirm each row.')
+      setMenuMessage(t('Check every row. Rows marked Check are low confidence. Nothing goes live until you confirm each row.', 'Har row check karein. Jin rows par check ka nishan hai, un par yakeen kam hai. Jab tak aap har row confirm nahi karte, kuch bhi live nahi hoga.'))
     } catch (error) {
-      setMenuMessage(error instanceof Error ? error.message : 'Menu photo could not be read.')
+      setMenuMessage(error instanceof Error ? error.message : t('Menu photo could not be read.', 'Menu ki photo parhi nahi ja saki.'))
     }
   }
 
@@ -68,7 +96,7 @@ export default function Setup({ nav }: { nav: Nav }) {
       })),
     )
     setRows(extracted)
-    setMenuMessage(`${template.name} template loaded. Tick what you sell, fix prices, confirm every row you keep. Delete rows you do not sell.`)
+    setMenuMessage(`${template.name} ${t('template loaded. Tick what you sell, fix prices, confirm every row you keep. Delete rows you do not sell.', 'template load ho gaya. Jo bechte hain us par tick karein, qeematein theek karein, jo row rakhni hai use confirm karein. Jo nahi bechte, woh row hata dein.')}`)
   }
 
   function saveMenuAndContinue() {
@@ -128,6 +156,14 @@ export default function Setup({ nav }: { nav: Nav }) {
     goStep(3)
   }
 
+  function updateStaffDraft(index: number, patch: Partial<StaffDraft>) {
+    setStaffDraft((all) => all.map((d, i) => (i === index ? { ...d, ...patch } : d)))
+  }
+
+  function togglePaymentMethod(method: PaymentMethod) {
+    setOutlet((current) => ({ ...current, paymentMethods: toggledPaymentMethods(current.paymentMethods, method) }))
+  }
+
   function finishSetup() {
     update((draft) => {
       draft.outlet = outlet
@@ -139,24 +175,25 @@ export default function Setup({ nav }: { nav: Nav }) {
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 pb-16 pt-6">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <Logo />
-        <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-muted-brand">Setup, about 10 minutes</span>
+        <LanguageToggle />
+        <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-muted-brand">{t('Setup, about 10 minutes', 'Setup, taqreeban 10 minute')}</span>
       </div>
-      <div className="mt-5 flex gap-1" aria-label="Setup progress">
-        {STEPS.map((label, index) => (
-          <div key={label} className={`h-2 flex-1 rounded-full ${index <= step ? 'bg-mez' : 'bg-deep/15'}`} title={label} />
+      <div className="mt-5 flex gap-1" aria-label={t('Setup progress', 'Setup ki progress')}>
+        {STEPS.map((stepLabel, index) => (
+          <div key={stepLabel.label} className={`h-2 flex-1 rounded-full ${index <= step ? 'bg-mez' : 'bg-deep/15'}`} title={t(stepLabel.label, stepLabel.labelUr)} />
         ))}
       </div>
-      <h1 className="mt-4 font-display text-3xl font-extrabold text-deep">{STEPS[step]}</h1>
+      <h1 className="mt-4 font-display text-3xl font-extrabold text-deep">{t(STEPS[step].label, STEPS[step].labelUr)}</h1>
 
       {step === 0 ? (
         <section className="mt-4 rounded-3xl bg-white p-5 shadow-sm">
           <div className="grid gap-3">
-            <Field label="Outlet name">
-              <input className={inputClass} value={outlet.name} onChange={(e) => setOutlet({ ...outlet, name: e.target.value })} placeholder="For example, Chai Wala Cafe" />
+            <Field label={t('Outlet name', 'Outlet ka naam')}>
+              <input className={inputClass} value={outlet.name} onChange={(e) => setOutlet({ ...outlet, name: e.target.value })} placeholder={t('For example, Chai Wala Cafe', 'Misal ke tor par, Chai Wala Cafe')} />
             </Field>
-            <Field label="City" hint="City sets the tax preset. You can change rates later in Settings.">
+            <Field label={t('City', 'Shehar')} hint={t('City sets the tax preset. You can change rates later in Settings.', 'Shehar se tax preset lag jata hai. Rates baad mein Setting mein badal sakte hain.')}>
               <select
                 className={inputClass}
                 value={outlet.city}
@@ -171,14 +208,15 @@ export default function Setup({ nav }: { nav: Nav }) {
               </select>
             </Field>
             <p className="rounded-xl bg-cream p-3 text-sm text-muted-brand">
-              {TAX_PRESETS.find((p) => p.city === outlet.city)?.note} Service charge is separate from tax. If your outlet charges no tax, switch tax off in Settings.
+              {TAX_PRESETS.find((p) => p.city === outlet.city)?.note}{' '}
+              {t('Service charge is separate from tax. If your outlet charges no tax, switch tax off in Settings.', 'Service charge tax se alag hai. Agar aap ke outlet par tax nahi lagta, to Setting mein tax band kar dein.')}
             </p>
-            <Field label="Phone number">
+            <Field label={t('Phone number', 'Phone number')}>
               <input className={inputClass} inputMode="tel" value={outlet.phone} onChange={(e) => setOutlet({ ...outlet, phone: e.target.value })} />
             </Field>
           </div>
           <PrimaryButton className="mt-4 w-full" disabled={!outlet.name.trim()} onClick={() => goStep(1)}>
-            Continue to menu
+            {t('Continue to menu', 'Menu par jayein')}
           </PrimaryButton>
           <GhostButton
             className="mt-2 w-full"
@@ -187,21 +225,28 @@ export default function Setup({ nav }: { nav: Nav }) {
               nav.go('orders')
             }}
           >
-            Skip setup, open demo outlet for testing
+            {t('Skip setup, open demo outlet for testing', 'Setup chhodein, testing ke liye demo outlet kholein')}
           </GhostButton>
-          <p className="mt-2 text-center text-xs text-muted-brand">Demo data is labelled and never mixes with a real outlet.</p>
+          <p className="mt-2 text-center text-xs text-muted-brand">{t('Demo data is labelled and never mixes with a real outlet.', 'Demo data par demo likha hota hai, asal outlet se kabhi nahi milta.')}</p>
         </section>
       ) : null}
 
       {step === 1 ? (
         <section className="mt-4 rounded-3xl bg-white p-5 shadow-sm">
-          <Field label="Menu card photo" hint={provider.configured ? 'Items and prices will be read into a list for your confirmation.' : 'Photo reading is not connected yet. Use typing, paste, or a template below.'}>
+          <Field
+            label={t('Menu card photo', 'Menu card ki photo')}
+            hint={
+              provider.configured
+                ? t('Items and prices will be read into a list for your confirmation.', 'Cheezein aur qeematein parh kar list mein aa jayengi, aap confirm kar dein ge.')
+                : t('Photo reading is not connected yet. Use typing, paste, or a template below.', 'Photo parhna abhi connect nahi hai. Type karein, paste karein, ya neeche template use karein.')
+            }
+          >
             <input className={inputClass} type="file" accept="image/*,.pdf" onChange={(e) => void onPhoto(e.target.files?.[0])} />
           </Field>
-          {photoUrl ? <img src={photoUrl} alt="Your menu card" className="mt-3 max-h-56 w-full rounded-2xl object-contain" /> : null}
+          {photoUrl ? <img src={photoUrl} alt={t('Your menu card', 'Aap ka Menu card')} className="mt-3 max-h-56 w-full rounded-2xl object-contain" /> : null}
           {menuMessage ? <p className="mt-3 rounded-xl bg-cream p-3 text-sm font-semibold">{menuMessage}</p> : null}
 
-          <p className="mb-2 mt-5 text-sm font-bold">Or start from a template</p>
+          <p className="mb-2 mt-5 text-sm font-bold">{t('Or start from a template', 'Ya template se shuru karein')}</p>
           <div className="flex flex-wrap gap-2">
             {MENU_TEMPLATES.map((template, index) => (
               <Chip key={template.name} onClick={() => loadTemplate(index)}>{template.name}</Chip>
@@ -209,20 +254,20 @@ export default function Setup({ nav }: { nav: Nav }) {
           </div>
 
           <div className="mt-5 grid gap-2">
-            <Field label="Paste menu list" hint="One item per line, name then price. For example: Zinger Burger, 450">
+            <Field label={t('Paste menu list', 'Menu list paste karein')} hint={t('One item per line, name then price. For example: Zinger Burger, 450', 'Har line mein aik cheez, pehle naam phir qeemat. Misal: Zinger Burger, 450')}>
               <textarea className={inputClass} rows={4} value={bulkText} onChange={(e) => setBulkText(e.target.value)} />
             </Field>
             <div className="flex gap-2">
-              <input className={inputClass} value={bulkCategory} onChange={(e) => setBulkCategory(e.target.value)} aria-label="Category for pasted items" />
-              <GhostButton onClick={() => setRows((current) => [...current, ...parseBulkMenu(bulkText, bulkCategory || 'Menu')])}>Add list</GhostButton>
+              <input className={inputClass} value={bulkCategory} onChange={(e) => setBulkCategory(e.target.value)} aria-label={t('Category for pasted items', 'Paste ki gayi cheezon ki category')} />
+              <GhostButton onClick={() => setRows((current) => [...current, ...parseBulkMenu(bulkText, bulkCategory || 'Menu')])}>{t('Add list', 'List add karein')}</GhostButton>
             </div>
           </div>
 
           {rows.length ? (
             <div className="mt-5 space-y-2">
               <div className="flex items-center justify-between">
-                <p className="font-display font-extrabold text-deep">Confirm every row</p>
-                <GhostButton onClick={() => setRows((current) => current.map((row) => ({ ...row, confirmed: true })))}>Confirm all</GhostButton>
+                <p className="font-display font-extrabold text-deep">{t('Confirm every row', 'Har row confirm karein')}</p>
+                <GhostButton onClick={() => setRows((current) => current.map((row) => ({ ...row, confirmed: true })))}>{t('Confirm all', 'Sab confirm karein')}</GhostButton>
               </div>
               {rows.map((row) => (
                 <div key={row.id} className={`grid grid-cols-[auto_1fr_92px_auto] items-center gap-2 rounded-2xl p-2 ${row.confidence < 0.8 ? 'bg-amber-brand/25' : 'bg-cream'}`}>
@@ -230,26 +275,26 @@ export default function Setup({ nav }: { nav: Nav }) {
                     type="checkbox"
                     className="h-6 w-6"
                     checked={row.confirmed}
-                    aria-label={`Confirm ${row.name}`}
+                    aria-label={`${t('Confirm', 'Confirm karein')} ${row.name}`}
                     onChange={(e) => setRows((current) => current.map((r) => (r.id === row.id ? { ...r, confirmed: e.target.checked } : r)))}
                   />
                   <div>
                     <input
                       className="min-h-12 w-full rounded-xl border border-deep/15 bg-white px-2 font-semibold"
                       value={row.name}
-                      aria-label="Item name"
+                      aria-label={t('Item name', 'Cheez ka naam')}
                       onChange={(e) => setRows((current) => current.map((r) => (r.id === row.id ? { ...r, name: e.target.value } : r)))}
                     />
-                    <p className="mt-0.5 text-xs text-muted-brand">{row.category}{row.confidence < 0.8 ? ', check this row' : ''}</p>
+                    <p className="mt-0.5 text-xs text-muted-brand">{row.category}{row.confidence < 0.8 ? t(', check this row', ', yeh row check karein') : ''}</p>
                   </div>
                   <input
                     className="money min-h-12 w-full rounded-xl border border-deep/15 bg-white px-2 font-bold"
                     inputMode="decimal"
                     value={row.priceRupees || ''}
-                    aria-label={`Price for ${row.name}`}
+                    aria-label={`${row.name} ${t('price', 'ki qeemat')}`}
                     onChange={(e) => setRows((current) => current.map((r) => (r.id === row.id ? { ...r, priceRupees: Number(e.target.value) || 0 } : r)))}
                   />
-                  <button type="button" aria-label={`Remove ${row.name}`} className="min-h-12 min-w-12 rounded-full bg-white font-bold text-chili" onClick={() => setRows((current) => current.filter((r) => r.id !== row.id))}>
+                  <button type="button" aria-label={`${t('Remove', 'Hatayein')} ${row.name}`} className="min-h-12 min-w-12 rounded-full bg-white font-bold text-chili" onClick={() => setRows((current) => current.filter((r) => r.id !== row.id))}>
                     x
                   </button>
                 </div>
@@ -258,9 +303,9 @@ export default function Setup({ nav }: { nav: Nav }) {
           ) : null}
 
           <div className="mt-4 flex gap-2">
-            <GhostButton onClick={() => goStep(0)}>Back</GhostButton>
+            <GhostButton onClick={() => goStep(0)}>{t('Back', 'Wapas')}</GhostButton>
             <PrimaryButton className="flex-1" disabled={!allConfirmed} onClick={saveMenuAndContinue}>
-              {rows.length ? `Save ${rows.length} items, ${formatRs(rows.reduce((s, r) => s + rupeesToPaisa(r.priceRupees), 0))} menu value` : 'Add menu items first'}
+              {rows.length ? `${t('Save', 'Save karein')} ${rows.length} ${t('items', 'cheezein')}, ${formatRs(rows.reduce((s, r) => s + rupeesToPaisa(r.priceRupees), 0))} ${t('menu value', 'Menu ki qeemat')}` : t('Add menu items first', 'Pehle Menu mein cheezein add karein')}
             </PrimaryButton>
           </div>
         </section>
@@ -268,32 +313,20 @@ export default function Setup({ nav }: { nav: Nav }) {
 
       {step === 2 ? (
         <section className="mt-4 rounded-3xl bg-white p-5 shadow-sm">
-          <Field label="How many tables?">
+          <Field label={t('How many tables?', 'Kitne Table hain?')}>
             <input className={inputClass} inputMode="numeric" value={tableCount} onChange={(e) => setTableCount(Number(e.target.value) || 0)} />
           </Field>
-          <h3 className="mb-2 mt-5 font-display text-lg font-extrabold text-deep">Staff PINs</h3>
-          <p className="mb-3 text-sm text-muted-brand">Each person gets a role and a 4 digit PIN. Leave a row empty to skip it. Owner row is required.</p>
-          <div className="space-y-3">
-            {staffDraft.map((draft, index) => (
-              <div key={index} className="grid grid-cols-[1fr_130px_92px] gap-2">
-                <input className={inputClass} placeholder="Name" value={draft.name} onChange={(e) => setStaffDraft((all) => all.map((d, i) => (i === index ? { ...d, name: e.target.value } : d)))} />
-                <select className={inputClass} value={draft.role} onChange={(e) => setStaffDraft((all) => all.map((d, i) => (i === index ? { ...d, role: e.target.value as Role } : d)))}>
-                  {(Object.keys(ROLE_LABELS) as Role[]).map((role) => (
-                    <option key={role} value={role}>{ROLE_LABELS[role]}</option>
-                  ))}
-                </select>
-                <input className={inputClass} placeholder="PIN" inputMode="numeric" maxLength={4} type="password" value={draft.pin} onChange={(e) => setStaffDraft((all) => all.map((d, i) => (i === index ? { ...d, pin: e.target.value.replace(/\D/g, '') } : d)))} />
-              </div>
-            ))}
-          </div>
+          <h3 className="mb-2 mt-5 font-display text-lg font-extrabold text-deep">{t('Staff PINs', 'Staff ke PIN')}</h3>
+          <p className="mb-3 text-sm text-muted-brand">{t('Each person gets a role and a 4 digit PIN. Leave a row empty to skip it. Owner row is required.', 'Har banday ko aik role aur 4 number ka PIN milega. Jo row nahi chahiye, use khaali chhod dein. Malik wali row lazmi hai.')}</p>
+          <StaffDraftRows drafts={staffDraft} onChange={updateStaffDraft} />
           <div className="mt-4 flex gap-2">
-            <GhostButton onClick={() => goStep(1)}>Back</GhostButton>
+            <GhostButton onClick={() => goStep(1)}>{t('Back', 'Wapas')}</GhostButton>
             <PrimaryButton
               className="flex-1"
               disabled={!staffDraft.some((d) => d.role === 'owner' && d.name.trim() && d.pin.length === 4)}
               onClick={() => void saveTablesStaffAndContinue()}
             >
-              Continue
+              {t('Continue', 'Aage barhein')}
             </PrimaryButton>
           </div>
         </section>
@@ -301,37 +334,20 @@ export default function Setup({ nav }: { nav: Nav }) {
 
       {step === 3 ? (
         <section className="mt-4 rounded-3xl bg-white p-5 shadow-sm">
-          <p className="mb-2 text-sm font-bold">Payment methods you accept</p>
+          <p className="mb-2 text-sm font-bold">{t('Payment methods you accept', 'Aap kaun si payment lete hain')}</p>
+          <PaymentMethodChips methods={outlet.paymentMethods} onToggle={togglePaymentMethod} />
+          <p className="mb-2 mt-5 text-sm font-bold">{t('Printer, optional', 'Printer, agar hai to')}</p>
           <div className="flex flex-wrap gap-2">
-            {(['cash', 'card', 'jazzcash', 'easypaisa', 'raast'] as PaymentMethod[]).map((method) => (
-              <Chip
-                key={method}
-                active={outlet.paymentMethods.includes(method)}
-                onClick={() =>
-                  setOutlet((current) => ({
-                    ...current,
-                    paymentMethods: current.paymentMethods.includes(method)
-                      ? current.paymentMethods.filter((m) => m !== method)
-                      : [...current.paymentMethods, method],
-                  }))
-                }
-              >
-                {method === 'jazzcash' ? 'JazzCash' : method === 'easypaisa' ? 'Easypaisa' : method === 'raast' ? 'Raast QR' : method[0].toUpperCase() + method.slice(1)}
-              </Chip>
-            ))}
-          </div>
-          <p className="mb-2 mt-5 text-sm font-bold">Printer, optional</p>
-          <div className="flex flex-wrap gap-2">
-            <Chip active={outlet.printerMode === 'none'} onClick={() => setOutlet({ ...outlet, printerMode: 'none' })}>No printer, kitchen screen</Chip>
-            <Chip active={outlet.printerMode === 'browser'} onClick={() => setOutlet({ ...outlet, printerMode: 'browser' })}>Browser print</Chip>
-            <Chip active={outlet.printerMode === 'bluetooth'} onClick={() => setOutlet({ ...outlet, printerMode: 'bluetooth' })}>Bluetooth thermal</Chip>
+            <Chip active={outlet.printerMode === 'none'} onClick={() => setOutlet({ ...outlet, printerMode: 'none' })}>{t('No printer, kitchen screen', 'Printer nahi, Kitchen screen')}</Chip>
+            <Chip active={outlet.printerMode === 'browser'} onClick={() => setOutlet({ ...outlet, printerMode: 'browser' })}>{t('Browser print', 'Browser se print')}</Chip>
+            <Chip active={outlet.printerMode === 'bluetooth'} onClick={() => setOutlet({ ...outlet, printerMode: 'bluetooth' })}>{t('Bluetooth thermal', 'Bluetooth thermal')}</Chip>
             <Chip active={outlet.printerWidthMm === 58} onClick={() => setOutlet({ ...outlet, printerWidthMm: 58 })}>58mm</Chip>
             <Chip active={outlet.printerWidthMm === 80} onClick={() => setOutlet({ ...outlet, printerWidthMm: 80 })}>80mm</Chip>
           </div>
-          <p className="mt-3 text-sm text-muted-brand">You can skip the printer. The kitchen screen works without one, and print failure never blocks billing.</p>
+          <p className="mt-3 text-sm text-muted-brand">{t('You can skip the printer. The kitchen screen works without one, and print failure never blocks billing.', 'Printer chhod sakte hain. Kitchen screen is ke baghair chalti hai, aur print na ho to Bill kabhi nahi rukta.')}</p>
           <div className="mt-4 flex gap-2">
-            <GhostButton onClick={() => goStep(2)}>Back</GhostButton>
-            <PrimaryButton className="flex-1" onClick={() => goStep(4)}>Continue to test order</PrimaryButton>
+            <GhostButton onClick={() => goStep(2)}>{t('Back', 'Wapas')}</GhostButton>
+            <PrimaryButton className="flex-1" onClick={() => goStep(4)}>{t('Continue to test order', 'Test Order par jayein')}</PrimaryButton>
           </div>
         </section>
       ) : null}
@@ -339,21 +355,57 @@ export default function Setup({ nav }: { nav: Nav }) {
       {step === 4 ? (
         <section className="mt-4 rounded-3xl bg-white p-5 shadow-sm">
           <p className="text-base">
-            Your outlet is ready. Do one guided test order now: pick a table, tap an item, send it to the kitchen, then open the bill and take a cash payment.
+            {t('Your outlet is ready. Do one guided test order now: pick a table, tap an item, send it to the kitchen, then open the bill and take a cash payment.', 'Aap ka outlet tayyar hai. Ab aik test Order kar ke dekhein: Table chunein, koi cheez tap karein, Kitchen mein bhejein, phir Bill khol kar Cash payment lein.')}
           </p>
           <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm text-muted-brand">
-            <li>Orders screen, choose T1.</li>
-            <li>Tap one item, then Send to Kitchen.</li>
-            <li>Kitchen screen, mark it ready.</li>
-            <li>Open bill, take cash payment.</li>
-            <li>Check Hisaab shows the sale.</li>
+            <li>{t('Orders screen, choose T1.', 'Order screen par T1 chunein.')}</li>
+            <li>{t('Tap one item, then Send to Kitchen.', 'Aik cheez tap karein, phir Kitchen mein bhejein.')}</li>
+            <li>{t('Kitchen screen, mark it ready.', 'Kitchen screen par ready kar dein.')}</li>
+            <li>{t('Open bill, take cash payment.', 'Bill kholein, Cash payment lein.')}</li>
+            <li>{t('Check Hisaab shows the sale.', 'Hisaab mein sale check karein.')}</li>
           </ol>
           <PrimaryButton className="mt-4 w-full" onClick={finishSetup}>
-            Finish setup, start test order
+            {t('Finish setup, start test order', 'Setup mukammal karein, test Order shuru karein')}
           </PrimaryButton>
-          <GhostButton className="mt-2 w-full" onClick={() => goStep(3)}>Back</GhostButton>
+          <GhostButton className="mt-2 w-full" onClick={() => goStep(3)}>{t('Back', 'Wapas')}</GhostButton>
         </section>
       ) : null}
+    </div>
+  )
+}
+
+function StaffDraftRows(
+  props: Readonly<{ drafts: StaffDraft[]; onChange: (index: number, patch: Partial<StaffDraft>) => void }>,
+) {
+  const { t } = useLang()
+  return (
+    <div className="space-y-3">
+      {props.drafts.map((draft, index) => (
+        <div key={draft.id} className="grid grid-cols-[1fr_130px_92px] gap-2">
+          <input className={inputClass} placeholder={t('Name', 'Naam')} aria-label={t('Name', 'Naam')} value={draft.name} onChange={(e) => props.onChange(index, { name: e.target.value })} />
+          <select className={inputClass} value={draft.role} onChange={(e) => props.onChange(index, { role: e.target.value as Role })}>
+            {(Object.keys(ROLE_LABELS) as Role[]).map((role) => (
+              <option key={role} value={role}>{roleLabel(role, t)}</option>
+            ))}
+          </select>
+          <input className={inputClass} placeholder={t('PIN', 'PIN')} aria-label={t('PIN', 'PIN')} inputMode="numeric" maxLength={4} type="password" value={draft.pin} onChange={(e) => props.onChange(index, { pin: e.target.value.replace(/\D/g, '') })} />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function PaymentMethodChips(
+  props: Readonly<{ methods: PaymentMethod[]; onToggle: (method: PaymentMethod) => void }>,
+) {
+  const { t } = useLang()
+  return (
+    <div className="flex flex-wrap gap-2">
+      {(['cash', 'card', 'jazzcash', 'easypaisa', 'raast'] as PaymentMethod[]).map((method) => (
+        <Chip key={method} active={props.methods.includes(method)} onClick={() => props.onToggle(method)}>
+          {paymentMethodLabel(method, t)}
+        </Chip>
+      ))}
     </div>
   )
 }
