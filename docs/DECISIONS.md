@@ -149,7 +149,7 @@ Rules:
 
 | ID | Decision needed | Needed before | Notes |
 | --- | --- | --- | --- |
-| OD-01 | Buy a domain, and which one | Pilot or any spending on the name | Only if verified available and clean. Cheapest clean option. No purchase without explicit approval |
+| OD-01 | Buy a domain, and which one | Deferred by the owner on 22 December 2026 until after finals and year-end payments, January 2027 | meztap.com, getmeztap.com, and meztap.pk showed no registration record on 22 December 2026. Confirm registrar price and premium status at checkout before buying. No purchase without explicit approval |
 | OD-02 | Repository visibility | Scaling or charging | Public for portfolio with a proprietary licence, or private while unlaunched. Lawyer review before charging |
 | OD-03 | Roman Urdu in-app label toggle | Phase 1 build | Project copy is English by default. Needs an explicit yes |
 | OD-04 | Pilot outlets | Pilot | 5 candidate cafes or fast food outlets with warm introductions |
