@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MezTap Prototype</title>
+<meta name="description" content="MezTap clickable validation prototype with demo data. Not the real app.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --deep:#073F30; --mez:#0B6B4F; --amber:#F2A81D; --cream:#FFF7EA;
+  --ink:#12211B; --muted:#5C6B64; --chili:#D64524; --line:#E4DCCB; --white:#FFFFFF;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--cream);color:var(--ink);font-family:Inter,Arial,sans-serif;font-size:15px;line-height:1.45}
+button,input,select{font:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+h1,h2,h3{font-family:"Plus Jakarta Sans",Inter,Arial,sans-serif;margin:0;line-height:1.15}
+.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+header{position:sticky;top:0;z-index:30;background:var(--deep);color:var(--cream);padding:10px 16px;display:flex;align-items:center;gap:12px}
+.logo{display:flex;align-items:center;gap:10px;min-height:48px}
+.mark{width:42px;height:42px;flex:0 0 42px}
+.wordmark{font-family:"Plus Jakarta Sans",Inter,Arial,sans-serif;font-weight:800;font-size:24px;letter-spacing:-.5px;color:var(--cream)}
+.wordmark .dot{color:var(--amber)}
+.tagline{display:none;color:#D8E8DF;font-size:13px}
+.badge{background:var(--amber);color:var(--ink);font-weight:700;font-size:12px;border-radius:999px;padding:4px 10px;white-space:nowrap}
+.header-actions{margin-left:auto;display:flex;align-items:center;gap:8px}
+.sync{display:flex;align-items:center;gap:6px;font-size:13px;color:#D8E8DF;white-space:nowrap}
+.sync-dot{width:10px;height:10px;border-radius:50%;background:#35C48D;display:inline-block}
+.head-btn{min-height:48px;border:1px solid rgba(255,247,234,.45);background:transparent;color:var(--cream);border-radius:12px;padding:0 14px;font-weight:600}
+.head-btn:hover{background:rgba(255,247,234,.12)}
+.layout{max-width:1280px;margin:0 auto;padding:16px 16px 190px}
+.view{display:none}
+.view.active{display:block}
+.view-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:4px 0 14px}
+.view-head h1{font-size:28px}
+.view-head p{margin:4px 0 0;color:var(--muted)}
+.card{background:var(--white);border:1px solid var(--line);border-radius:16px;padding:16px}
+.chip-row{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;scrollbar-width:none}
+.chip-row::-webkit-scrollbar{display:none}
+.chip{min-height:48px;border:1px solid var(--line);background:var(--white);color:var(--ink);border-radius:999px;padding:0 18px;font-weight:600;white-space:nowrap}
+.chip.selected{background:var(--mez);border-color:var(--mez);color:var(--cream)}
+.chip.amber.selected{background:var(--amber);border-color:var(--amber);color:var(--ink)}
+.search{width:100%;min-height:52px;border:1px solid var(--line);border-radius:14px;background:var(--white);padding:0 16px;font-size:16px;margin-bottom:12px}
+.item-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.tile{background:var(--white);border:1px solid var(--line);border-radius:16px;padding:14px;min-height:132px;display:flex;flex-direction:column;gap:6px;text-align:left;width:100%}
+.tile:active{border-color:var(--mez)}
+.tile-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.tile-initial{width:40px;height:40px;border-radius:12px;background:var(--cream);border:1px solid var(--line);display:grid;place-items:center;font-family:"Plus Jakarta Sans",Inter,Arial,sans-serif;font-weight:800;color:var(--mez)}
+.deal-tag{background:var(--amber);color:var(--ink);font-size:12px;font-weight:700;border-radius:999px;padding:3px 8px}
+.tile-name{font-size:16px;font-weight:600;line-height:1.25}
+.tile-price{font-size:15px;font-weight:700;color:var(--mez)}
+.tile-actions{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.options-btn{min-height:48px;border:0;background:transparent;color:var(--mez);font-weight:700;padding:0 6px}
+.add-btn{min-width:48px;min-height:48px;border:0;border-radius:12px;background:var(--mez);color:var(--cream);font-size:24px;font-weight:700;line-height:1}
+.qty-in-cart{font-size:13px;color:var(--muted);font-weight:600}
+.table-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.table-tile{min-height:118px;border-radius:16px;border:2px solid var(--line);background:var(--white);padding:12px;text-align:left;display:flex;flex-direction:column;gap:3px}
+.table-tile .tno{font-family:"Plus Jakarta Sans",Inter,Arial,sans-serif;font-size:24px;font-weight:800}
+.table-tile .tstate{font-weight:700;font-size:13px}
+.table-tile .ttotal{font-weight:700;color:var(--mez)}
+.table-tile.free{border-color:#BFD8CC}
+.table-tile.free .tstate{color:var(--mez)}
+.table-tile.occupied{background:#EAF4EF;border-color:var(--mez)}
+.table-tile.occupied .tstate{color:var(--deep)}
+.table-tile.bill{background:#FFF1D6;border-color:var(--amber)}
+.table-tile.bill .tstate{color:#8A5A00}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:12px;font-size:13px;color:var(--muted)}
+.legend span{display:flex;align-items:center;gap:6px}
+.swatch{width:14px;height:14px;border-radius:4px;border:2px solid var(--line);background:var(--white);display:inline-block}
+.swatch.occupied{background:#EAF4EF;border-color:var(--mez)}
+.swatch.bill{background:#FFF1D6;border-color:var(--amber)}
+.kitchen-grid{display:grid;grid-template-columns:1fr;gap:12px}
+.kcard{background:var(--white);border:2px solid var(--line);border-radius:16px;padding:16px}
+.kcard.ready{border-color:var(--amber);background:#FFFBF2}
+.kcard.late{border-color:var(--chili)}
+.khead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.ktable{font-family:"Plus Jakarta Sans",Inter,Arial,sans-serif;font-size:30px;font-weight:800}
+.kmeta{color:var(--muted);font-size:13px}
+.timer{font-size:20px;font-weight:700}
+.timer.late{color:var(--chili);font-size:22px}
+.kitems{margin:10px 0;padding:0;list-style:none}
+.kitems li{padding:7px 0;border-top:1px solid var(--line);font-size:16px}
+.kitems .mods{color:var(--muted);font-size:14px}
+.primary{min-height:56px;border:0;border-radius:14px;background:var(--mez);color:var(--cream);font-weight:700;font-size:17px;padding:0 22px;width:100%}
+.primary:disabled{background:#A9BDB3;cursor:not-allowed}
+.secondary{min-height:52px;border:1px solid var(--mez);border-radius:14px;background:transparent;color:var(--mez);font-weight:700;padding:0 18px;width:100%}
+.amber-btn{min-height:56px;border:0;border-radius:14px;background:var(--amber);color:var(--ink);font-weight:700;font-size:17px;padding:0 22px;width:100%}
+.btn-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.bill-lines{list-style:none;margin:0;padding:0}
+.bill-lines li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.bill-lines li:first-child{border-top:0}
+.bill-lines .mods{display:block;color:var(--muted);font-size:13px}
+.totals{margin-top:10px;border-top:2px solid var(--line);padding-top:10px}
+.totals div{display:flex;justify-content:space-between;padding:5px 0}
+.totals .grand{font-size:22px;font-weight:800;font-family:"Plus Jakarta Sans",Inter,Arial,sans-serif}
+.pay-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.pay-btn{min-height:56px;border:2px solid var(--line);background:var(--white);border-radius:14px;font-weight:700;font-size:16px}
+.pay-btn.selected{border-color:var(--mez);background:#EAF4EF;color:var(--deep)}
+.stepper{display:flex;align-items:center;gap:12px}
+.stepper button{width:48px;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--white);font-size:22px;font-weight:700}
+.stepper .val{font-size:18px;font-weight:700;min-width:28px;text-align:center}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.stat{background:var(--white);border:1px solid var(--line);border-radius:16px;padding:16px}
+.stat .label{color:var(--muted);font-size:13px;font-weight:600}
+.stat .value{font-family:"Plus Jakarta Sans",Inter,Arial,sans-serif;font-size:28px;font-weight:800;margin-top:2px}
+.stat.hero{background:var(--deep);color:var(--cream);border-color:var(--deep)}
+.stat.hero .label{color:#C9DDD2}
+.menu-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.menu-row:first-child{border-top:0}
+.menu-row .grow{flex:1}
+.switch{min-width:76px;min-height:48px;border-radius:999px;border:1px solid var(--line);background:var(--white);font-weight:700}
+.switch.on{background:#EAF4EF;border-color:var(--mez);color:var(--mez)}
+.switch.off{color:var(--muted)}
+.setup-steps{display:grid;gap:10px;margin-bottom:14px}
+.step{display:flex;gap:12px;align-items:flex-start;background:var(--white);border:1px solid var(--line);border-radius:14px;padding:14px}
+.step-no{width:34px;height:34px;flex:0 0 34px;border-radius:50%;background:var(--mez);color:var(--cream);display:grid;place-items:center;font-weight:800}
+.upload-box{border:2px dashed var(--mez);border-radius:16px;background:#F4FAF6;padding:22px;text-align:center;margin-bottom:14px}
+table.extract{width:100%;border-collapse:collapse;background:var(--white)}
+table.extract th,table.extract td{text-align:left;padding:11px 10px;border-top:1px solid var(--line);vertical-align:middle}
+table.extract th{border-top:0;color:var(--muted);font-size:13px}
+table.extract tr.low{background:#FFF1D6}
+.confirm-check{width:26px;height:26px;accent-color:var(--mez)}
+.low-tag{background:var(--amber);color:var(--ink);font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px;white-space:nowrap}
+.confirm-panel{background:#EAF4EF;border:2px solid var(--mez);border-radius:16px;padding:20px;text-align:center;margin-bottom:14px}
+.confirm-panel h2{font-size:24px;color:var(--deep)}
+.empty{background:var(--white);border:1px dashed var(--line);border-radius:16px;padding:26px;text-align:center;color:var(--muted)}
+aside.panel{display:none}
+.sticky-bar{position:fixed;left:0;right:0;bottom:64px;z-index:25;background:var(--white);border-top:1px solid var(--line);padding:10px 16px;display:flex;gap:12px;align-items:center}
+.sticky-total{flex:1;text-align:left;border:0;background:transparent;min-height:56px;padding:0}
+.sticky-total .count{color:var(--muted);font-size:13px;font-weight:600;display:block}
+.sticky-total .amount{font-family:"Plus Jakarta Sans",Inter,Arial,sans-serif;font-size:24px;font-weight:800}
+.sticky-bar .primary{width:auto;flex:1.4}
+nav.bottom{position:fixed;left:0;right:0;bottom:0;z-index:26;background:var(--white);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom)}
+nav.bottom button{min-height:64px;border:0;background:transparent;color:var(--muted);font-weight:600;font-size:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+nav.bottom button .ico{font-size:20px;line-height:1}
+nav.bottom button.selected{color:var(--mez)}
+nav.bottom button.selected .ico{color:var(--mez)}
+.sheet-wrap{position:fixed;inset:0;z-index:40;background:rgba(7,63,48,.55);display:none;align-items:flex-end;justify-content:center}
+.sheet-wrap.open{display:flex}
+.sheet{background:var(--cream);width:100%;max-width:560px;max-height:88vh;overflow:auto;border-radius:20px 20px 0 0;padding:20px 16px 28px}
+.sheet h2{font-size:22px;margin-bottom:4px}
+.mod-chip{width:100%;min-height:56px;display:flex;justify-content:space-between;align-items:center;border:2px solid var(--line);background:var(--white);border-radius:14px;padding:0 16px;font-weight:600;margin-top:10px}
+.mod-chip.selected{border-color:var(--mez);background:#EAF4EF}
+.cart-line{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+.cart-line:first-child{border-top:0}
+.cart-line .grow{flex:1}
+.mini-step{display:flex;align-items:center;gap:8px}
+.mini-step button{width:48px;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--white);font-size:20px;font-weight:700}
+.toast{position:fixed;left:16px;right:16px;bottom:150px;z-index:50;background:var(--deep);color:var(--cream);border-radius:14px;padding:14px 16px;font-weight:600;display:none;text-align:center}
+.toast.show{display:block}
+.note{font-size:13px;color:var(--muted);margin-top:10px}
+@media (min-width:640px){
+  .tagline{display:block}
+  .item-grid{grid-template-columns:repeat(3,1fr)}
+  .table-grid{grid-template-columns:repeat(4,1fr)}
+  .kitchen-grid{grid-template-columns:repeat(2,1fr)}
+  .stat-grid{grid-template-columns:repeat(4,1fr)}
+  .setup-steps{grid-template-columns:repeat(3,1fr)}
+}
+@media (min-width:1024px){
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px;padding-bottom:120px;align-items:start}
+  aside.panel{display:block;position:sticky;top:86px;background:var(--white);border:1px solid var(--line);border-radius:16px;padding:18px}
+  aside.panel h2{font-size:20px;margin-bottom:8px}
+  .item-grid{grid-template-columns:repeat(4,1fr)}
+  .table-grid{grid-template-columns:repeat(6,1fr)}
+  .sticky-bar{display:none}
+  nav.bottom{left:50%;transform:translateX(-50%);width:520px;border:1px solid var(--line);border-bottom:0;border-radius:18px 18px 0 0}
+  .sheet{align-items:center;border-radius:20px}
+  .sheet-wrap{align-items:center}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">
+    <svg class="mark" viewBox="0 0 512 512" role="img" aria-label="MezTap mark">
+      <rect width="512" height="512" rx="112" fill="#0B6B4F"></rect>
+      <circle cx="256" cy="172" r="62" fill="none" stroke="#F2A81D" stroke-width="24" stroke-linecap="round" stroke-dasharray="352 38" transform="rotate(-96 256 172)"></circle>
+      <circle cx="256" cy="172" r="36" fill="#F2A81D"></circle>
+      <rect x="104" y="262" width="304" height="52" rx="26" fill="#FFF7EA"></rect>
+      <path d="M164 314 L148 420" stroke="#FFF7EA" stroke-width="42" stroke-linecap="round"></path>
+      <path d="M348 314 L364 420" stroke="#FFF7EA" stroke-width="42" stroke-linecap="round"></path>
+    </svg>
+    <div>
+      <div class="wordmark">MezTap<span class="dot">.</span></div>
+      <div class="tagline">Table se kitchen tak, aik tap mein.</div>
+    </div>
+  </div>
+  <span class="badge">Prototype, demo data</span>
+  <div class="header-actions">
+    <span class="sync"><span class="sync-dot"></span>Synced</span>
+    <button class="head-btn" data-action="nav" data-view="kitchen">Kitchen</button>
+    <button class="head-btn" data-action="nav" data-view="setup">Setup</button>
+  </div>
+</header>
+
+<div class="layout">
+<main>
+  <!-- Orders -->
+  <section id="view-orders" class="view active" aria-label="Orders">
+    <div class="view-head">
+      <div><h1>New order</h1><p>Pick a table, tap items, send. Three taps.</p></div>
+    </div>
+    <div id="confirmPanel"></div>
+    <div class="chip-row" id="targetRow" role="tablist" aria-label="Order target"></div>
+    <input class="search" id="searchInput" type="search" placeholder="Search items, for example chai" aria-label="Search items">
+    <div class="chip-row" id="catRow" aria-label="Categories"></div>
+    <div class="item-grid" id="itemGrid"></div>
+    <p class="note">Demo menu for a small Karachi cafe. Prices are demo data. Tap an item to add it. Use Options on a burger for extra cheese or less spicy.</p>
+  </section>
+
+  <!-- Tables -->
+  <section id="view-tables" class="view" aria-label="Tables">
+    <div class="view-head">
+      <div><h1>Tables</h1><p>Tap a table to start an order or see its running bill.</p></div>
+    </div>
+    <div class="legend">
+      <span><i class="swatch"></i>Free</span>
+      <span><i class="swatch occupied"></i>Occupied</span>
+      <span><i class="swatch bill"></i>Bill requested</span>
+    </div>
+    <div class="table-grid" id="tableGrid"></div>
+    <div id="tableDetail" style="margin-top:14px"></div>
+  </section>
+
+  <!-- Kitchen -->
+  <section id="view-kitchen" class="view" aria-label="Kitchen">
+    <div class="view-head">
+      <div><h1>Kitchen</h1><p>Orders by station. One tap to ready.</p></div>
+    </div>
+    <div class="chip-row" id="stationRow"></div>
+    <div class="kitchen-grid" id="kitchenGrid"></div>
+  </section>
+
+  <!-- Bill -->
+  <section id="view-bill" class="view" aria-label="Bill">
+    <div class="view-head">
+      <div><h1 id="billTitle">Bill</h1><p>Karachi demo rates. Tax changes with payment method.</p></div>
+    </div>
+    <div id="billBody"></div>
+  </section>
+
+  <!-- Menu -->
+  <section id="view-menu" class="view" aria-label="Menu">
+    <div class="view-head">
+      <div><h1>Menu</h1><p>Demo menu. Turn items on or off for today.</p></div>
+    </div>
+    <div class="card" style="margin-bottom:14px;background:var(--deep);color:var(--cream);border-color:var(--deep)">
+      <h2 style="font-size:22px">Set up from a menu photo</h2>
+      <p style="color:#D8E8DF;margin:8px 0 14px">Photo of the menu card, items and prices extracted, owner confirms. Live in about 10 minutes. See the demo setup.</p>
+      <button class="amber-btn" data-action="nav" data-view="setup">See 10-minute setup demo</button>
+    </div>
+    <div class="card" id="menuList"></div>
+  </section>
+
+  <!-- Setup teaser -->
+  <section id="view-setup" class="view" aria-label="Setup demo">
+    <div class="view-head">
+      <div><h1>Setup in about 10 minutes</h1><p>Demo only. Extracted rows below are demo data, not a real scan.</p></div>
+    </div>
+    <div class="setup-steps">
+      <div class="step"><span class="step-no">1</span><div><strong>Menu photo</strong><br><span class="muted">Photograph the menu card. No typing.</span></div></div>
+      <div class="step"><span class="step-no">2</span><div><strong>Confirm rows</strong><br><span class="muted">Check items and prices. Fix anything wrong.</span></div></div>
+      <div class="step"><span class="step-no">3</span><div><strong>Test order</strong><br><span class="muted">Table to kitchen to bill, once, guided.</span></div></div>
+    </div>
+    <div class="upload-box">
+      <h2 style="font-size:20px">Step 1: menu card photo</h2>
+      <p class="muted">In the real app the owner takes a photo here. This prototype uses demo extraction.</p>
+      <button class="primary" style="max-width:360px;margin:0 auto" data-action="setup-demo">Use demo menu photo</button>
+      <p class="note" id="setupFileNote">No photo is uploaded or stored in this prototype.</p>
+    </div>
+    <div id="setupExtract"></div>
+  </section>
+
+  <!-- Hisaab -->
+  <section id="view-hisaab" class="view" aria-label="Hisaab">
+    <div class="view-head">
+      <div><h1>Hisaab, today</h1><p>Demo day figures. Owner view.</p></div>
+    </div>
+    <div id="hisaabBody"></div>
+  </section>
+</main>
+
+<aside class="panel" aria-label="Current order">
+  <h2 id="panelTitle">Current order</h2>
+  <div id="panelLines"></div>
+  <div class="totals" id="panelTotals"></div>
+  <div style="display:grid;gap:10px;margin-top:14px">
+    <button class="primary" data-action="send">Send to Kitchen</button>
+    <button class="secondary" data-action="request-bill">Request bill</button>
+    <button class="secondary" data-action="bill-open">Open bill</button>
+  </div>
+  <p class="note">Desktop shows the bill panel beside the menu. On a phone the same order sits in the sticky bar below.</p>
+</aside>
+</div>
+
+<div class="sticky-bar" id="stickyBar">
+  <button class="sticky-total" data-action="cart-open" aria-label="See current order">
+    <span class="count" id="stickyCount">0 items</span>
+    <span class="amount num" id="stickyAmount">Rs 0</span>
+  </button>
+  <button class="primary" data-action="send">Send to Kitchen</button>
+</div>
+
+<nav class="bottom" aria-label="Main">
+  <button data-action="nav" data-view="orders" class="selected"><span class="ico" aria-hidden="true">&#9638;</span>Orders</button>
+  <button data-action="nav" data-view="tables"><span class="ico" aria-hidden="true">&#9636;</span>Tables</button>
+  <button data-action="nav" data-view="menu"><span class="ico" aria-hidden="true">&#9776;</span>Menu</button>
+  <button data-action="nav" data-view="hisaab"><span class="ico" aria-hidden="true">&#8377;</span>Hisaab</button>
+</nav>
+
+<div class="sheet-wrap" id="sheetWrap" role="dialog" aria-modal="true">
+  <div class="sheet" id="sheetBody"></div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+"use strict";
+var CATEGORIES = ["All", "Burgers and Rolls", "Desi and BBQ", "Chai and Drinks", "Deals and Desserts"];
+var MENU = [
+  {id:"zinger", name:"Zinger Burger", price:450, cat:"Burgers and Rolls", station:"Kitchen", mods:true},
+  {id:"beef", name:"Beef Smash Burger", price:650, cat:"Burgers and Rolls", station:"Kitchen", mods:true},
+  {id:"club", name:"Chicken Club Sandwich", price:520, cat:"Burgers and Rolls", station:"Kitchen"},
+  {id:"roll", name:"Chicken Mayo Roll", price:280, cat:"Burgers and Rolls", station:"Kitchen", mods:true},
+  {id:"fries", name:"Masala Fries", price:220, cat:"Burgers and Rolls", station:"Kitchen"},
+  {id:"biryani", name:"Chicken Biryani", price:350, cat:"Desi and BBQ", station:"Kitchen", mods:true},
+  {id:"karahi", name:"Chicken Karahi Half", price:1450, cat:"Desi and BBQ", station:"Kitchen"},
+  {id:"tikka", name:"Chicken Tikka Piece", price:320, cat:"Desi and BBQ", station:"Kitchen"},
+  {id:"seekh", name:"Beef Seekh Kebab 4 pc", price:560, cat:"Desi and BBQ", station:"Kitchen"},
+  {id:"daal", name:"Daal Fry with Naan", price:300, cat:"Desi and BBQ", station:"Kitchen"},
+  {id:"chai", name:"Doodh Patti Chai", price:120, cat:"Chai and Drinks", station:"Chai counter"},
+  {id:"coffee", name:"Cold Coffee", price:350, cat:"Chai and Drinks", station:"Chai counter"},
+  {id:"lassi", name:"Sweet Lassi", price:250, cat:"Chai and Drinks", station:"Chai counter"},
+  {id:"mint", name:"Mint Margarita", price:280, cat:"Chai and Drinks", station:"Chai counter"},
+  {id:"drink", name:"Cold Drink 345 ml", price:120, cat:"Chai and Drinks", station:"Chai counter"},
+  {id:"deal1", name:"Deal: Zinger, Fries, Drink", price:690, cat:"Deals and Desserts", station:"Kitchen", deal:true},
+  {id:"deal2", name:"Deal: 2 Biryani, 2 Drinks", price:799, cat:"Deals and Desserts", station:"Kitchen", deal:true},
+  {id:"deal3", name:"Family BBQ Platter", price:2499, cat:"Deals and Desserts", station:"Kitchen", deal:true},
+  {id:"kulfa", name:"Kulfa Falooda", price:320, cat:"Deals and Desserts", station:"Chai counter"},
+  {id:"brownie", name:"Brownie with Ice Cream", price:420, cat:"Deals and Desserts", station:"Chai counter"}
+];
+var MODIFIERS = [
+  {id:"cheese", name:"Extra cheese", price:80},
+  {id:"less-spicy", name:"Less spicy", price:0},
+  {id:"extra-spicy", name:"Extra spicy", price:0},
+  {id:"no-onion", name:"No onion", price:0},
+  {id:"extra-sauce", name:"Extra sauce", price:50}
+];
+var state = {
+  view:"orders", target:"T5", category:"All", search:"",
+  cart:[], station:"All", payMethod:"Cash", split:1, billTarget:"T5",
+  setupShown:false, setupDone:false, dayClosed:false, confirmMsg:"",
+  available:{},
+  hisaab:{sales:48250, orders:86, expectedCash:31750, wallet:9240, card:7260, discounts:1250, discountCount:6, voids:780, voidCount:2, udhaar:1800},
+  tables:[], kitchen:[]
+};
+MENU.forEach(function(m){ state.available[m.id]=true; });
+function line(name, price, qty, mods){ return {name:name, price:price, qty:qty, mods:mods||[]}; }
+function seedTables(){
+  state.tables = [];
+  for(var i=1;i<=12;i++){
+    state.tables.push({id:"T"+i, state:"free", mins:0, order:[]});
+  }
+  setTable("T2","occupied",24,[line("Chicken Biryani",350,2,["Less spicy"]), line("Doodh Patti Chai",120,2)]);
+  setTable("T4","occupied",38,[line("Zinger Burger",450,1,["Extra cheese"]), line("Masala Fries",220,1), line("Cold Drink 345 ml",120,1)]);
+  setTable("T7","bill",52,[line("Chicken Karahi Half",1450,1), line("Sweet Lassi",250,2)]);
+  setTable("T9","occupied",12,[line("Chicken Mayo Roll",280,2), line("Mint Margarita",280,1)]);
+}
+function setTable(id, st, mins, order){
+  var t = state.tables.filter(function(x){return x.id===id;})[0];
+  t.state=st; t.mins=mins; t.order=order;
+}
+seedTables();
+state.kitchen = [
+  {id:"K1", target:"T2", station:"Kitchen", started:Date.now()-9*60000, status:"Preparing", items:[line("Chicken Biryani",350,2,["Less spicy"])]},
+  {id:"K2", target:"Takeaway", station:"Kitchen", started:Date.now()-18*60000, status:"New", items:[line("Beef Smash Burger",650,1,["Extra cheese"]), line("Masala Fries",220,1)]},
+  {id:"K3", target:"T9", station:"Chai counter", started:Date.now()-4*60000, status:"New", items:[line("Mint Margarita",280,1), line("Doodh Patti Chai",120,2)]}
+];
+var modDraft = {itemId:null, selected:{}};
+function rs(n){ return "Rs " + Math.round(n).toLocaleString("en-PK"); }
+function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;"); }
+function itemById(id){ return MENU.filter(function(m){return m.id===id;})[0]; }
+function tableById(id){ return state.tables.filter(function(t){return t.id===id;})[0]; }
+function linesTotal(lines){ return lines.reduce(function(s,l){return s + l.price*l.qty;},0); }
+function cartCount(){ return state.cart.reduce(function(s,l){return s+l.qty;},0); }
+function toast(msg){
+  var t=document.getElementById("toast");
+  t.textContent=msg; t.classList.add("show");
+  setTimeout(function(){ t.classList.remove("show"); },2600);
+}
+function showView(view){
+  state.view=view;
+  document.querySelectorAll(".view").forEach(function(v){ v.classList.remove("active"); });
+  var el=document.getElementById("view-"+view);
+  if(el) el.classList.add("active");
+  document.querySelectorAll("nav.bottom button").forEach(function(b){
+    b.classList.toggle("selected", b.getAttribute("data-view")===view);
+  });
+  document.getElementById("stickyBar").style.display = (view==="orders") ? "" : "none";
+  window.scrollTo(0,0);
+  renderAll();
+}
+function renderTargets(){
+  var html = '<button class="chip'+(state.target==="Takeaway"?" selected":"")+'" data-action="target" data-target="Takeaway">Takeaway</button>';
+  state.tables.forEach(function(t){
+    html += '<button class="chip'+(state.target===t.id?" selected":"")+'" data-action="target" data-target="'+t.id+'">'+t.id+(t.state==="bill"?" bill":"")+'</button>';
+  });
+  document.getElementById("targetRow").innerHTML=html;
+}
+function renderCats(){
+  document.getElementById("catRow").innerHTML = CATEGORIES.map(function(c){
+    return '<button class="chip'+(state.category===c?" selected":"")+'" data-action="category" data-cat="'+esc(c)+'">'+esc(c)+'</button>';
+  }).join("");
+}
+function cartQtyFor(id){
+  return state.cart.filter(function(l){return l.itemId===id;}).reduce(function(s,l){return s+l.qty;},0);
+}
+function renderItems(){
+  var q=state.search.trim().toLowerCase();
+  var items=MENU.filter(function(m){
+    return (state.category==="All"||m.cat===state.category) && (!q || m.name.toLowerCase().indexOf(q)>=0);
+  });
+  if(!items.length){
+    document.getElementById("itemGrid").innerHTML='<div class="empty">No item found. Clear the search or pick another category.</div>';
+    return;
+  }
+  document.getElementById("itemGrid").innerHTML=items.map(function(m){
+    var qty=cartQtyFor(m.id);
+    var off=!state.available[m.id];
+    return '<div class="tile"'+(off?' style="opacity:.55"':'')+'>'
+      +'<div class="tile-top"><span class="tile-initial">'+esc(m.name.charAt(0))+'</span>'
+      +(m.deal?'<span class="deal-tag">Deal</span>':"")+'</div>'
+      +'<div class="tile-name">'+esc(m.name)+'</div>'
+      +'<div class="tile-price num">'+rs(m.price)+'</div>'
+      +(qty?'<div class="qty-in-cart num">'+qty+' in order</div>':"")
+      +'<div class="tile-actions">'
+      +(m.mods?'<button class="options-btn" data-action="options" data-id="'+m.id+'">Options</button>':'<span></span>')
+      +'<button class="add-btn" data-action="add" data-id="'+m.id+'" aria-label="Add '+esc(m.name)+'"'+(off?" disabled":"")+'>+</button>'
+      +'</div></div>';
+  }).join("");
+}
+function cartLinesHtml(){
+  if(!state.cart.length) return '<div class="empty">No items yet. Tap an item to start the order.</div>';
+  return state.cart.map(function(l,i){
+    return '<div class="cart-line"><div class="grow"><strong>'+esc(l.name)+'</strong>'
+      +(l.mods.length?'<span class="mods" style="display:block;color:var(--muted);font-size:13px">'+esc(l.mods.join(", "))+'</span>':"")
+      +'<div class="num" style="color:var(--mez);font-weight:700">'+rs(l.price*l.qty)+'</div></div>'
+      +'<div class="mini-step"><button data-action="qty-minus" data-index="'+i+'" aria-label="One less">-</button>'
+      +'<span class="val num" style="font-weight:700;min-width:22px;text-align:center">'+l.qty+'</span>'
+      +'<button data-action="qty-plus" data-index="'+i+'" aria-label="One more">+</button></div></div>';
+  }).join("");
+}
+function renderPanel(){
+  document.getElementById("panelTitle").textContent = "Current order, " + state.target;
+  document.getElementById("panelLines").innerHTML = cartLinesHtml();
+  var total=linesTotal(state.cart);
+  document.getElementById("panelTotals").innerHTML =
+    '<div><span>Items</span><span class="num">'+cartCount()+'</span></div>'
+    +'<div class="grand"><span>Total</span><span class="num">'+rs(total)+'</span></div>';
+  document.getElementById("stickyCount").textContent = cartCount() + (cartCount()===1?" item":" items") + ", " + state.target;
+  document.getElementById("stickyAmount").textContent = rs(total);
+}
+function renderConfirm(){
+  var el=document.getElementById("confirmPanel");
+  if(!state.confirmMsg){ el.innerHTML=""; return; }
+  el.innerHTML='<div class="confirm-panel"><h2>Order sent to kitchen</h2><p>'+esc(state.confirmMsg)+'</p>'
+    +'<div class="btn-row"><button class="secondary" data-action="nav" data-view="kitchen">View kitchen</button>'
+    +'<button class="primary" data-action="new-order">New order</button></div></div>';
+}
+function renderTables(){
+  document.getElementById("tableGrid").innerHTML=state.tables.map(function(t){
+    var total=linesTotal(t.order);
+    var label=t.state==="free"?"Free":(t.state==="bill"?"Bill requested":"Occupied");
+    return '<button class="table-tile '+t.state+'" data-action="table-open" data-id="'+t.id+'">'
+      +'<span class="tno">'+t.id+'</span><span class="tstate">'+label+'</span>'
+      +(t.state==="free"?'<span class="muted">Tap to start</span>'
+        :'<span class="ttotal num">'+rs(total)+'</span><span class="muted num">'+t.mins+' min</span>')
+      +'</button>';
+  }).join("");
+}
+function renderTableDetail(id){
+  var t=tableById(id); if(!t) return;
+  var el=document.getElementById("tableDetail");
+  if(t.state==="free"){
+    el.innerHTML='<div class="card"><h2 style="font-size:20px">'+t.id+' is free</h2><p class="muted">Start a new order for this table.</p>'
+      +'<button class="primary" data-action="table-start" data-id="'+t.id+'">Start order on '+t.id+'</button></div>';
+    return;
+  }
+  el.innerHTML='<div class="card"><h2 style="font-size:20px">'+t.id+' running order</h2>'
+    +'<p class="muted num">'+t.mins+' min, total '+rs(linesTotal(t.order))+'</p>'
+    +'<ul class="bill-lines">'+t.order.map(function(l){
+        return '<li><span>'+l.qty+' x '+esc(l.name)+(l.mods.length?'<span class="mods">'+esc(l.mods.join(", "))+'</span>':"")+'</span><span class="num">'+rs(l.price*l.qty)+'</span></li>';
+      }).join("")+'</ul>'
+    +'<div class="btn-row"><button class="secondary" data-action="table-start" data-id="'+t.id+'">Add round</button>'
+    +'<button class="primary" data-action="table-bill" data-id="'+t.id+'">Open bill</button></div>'
+    +'<button class="secondary" style="margin-top:10px" data-action="table-request-bill" data-id="'+t.id+'">Request bill</button></div>';
+}
+function elapsedMin(started){ return Math.max(0, Math.floor((Date.now()-started)/60000)); }
+function renderKitchen(){
+  var stations=["All","Kitchen","Chai counter"];
+  document.getElementById("stationRow").innerHTML=stations.map(function(s){
+    return '<button class="chip'+(state.station===s?" selected":"")+'" data-action="station" data-station="'+s+'">'+s+'</button>';
+  }).join("");
+  var cards=state.kitchen.filter(function(k){return state.station==="All"||k.station===state.station;});
+  if(!cards.length){
+    document.getElementById("kitchenGrid").innerHTML='<div class="empty">No orders waiting. New orders will appear here.</div>';
+    return;
+  }
+  document.getElementById("kitchenGrid").innerHTML=cards.map(function(k){
+    var mins=elapsedMin(k.started);
+    var late=mins>=15 && k.status!=="Ready";
+    var cls=k.status==="Ready"?"ready":(late?"late":"");
+    var btn = k.status==="New"
+      ? '<button class="primary" data-action="kitchen-status" data-id="'+k.id+'" data-status="Preparing">Start preparing</button>'
+      : k.status==="Preparing"
+        ? '<button class="amber-btn" data-action="kitchen-status" data-id="'+k.id+'" data-status="Ready">Mark ready</button>'
+        : '<button class="primary" data-action="kitchen-done" data-id="'+k.id+'">Served, clear card</button>';
+    return '<div class="kcard '+cls+'"><div class="khead"><div><div class="ktable">'+esc(k.target)+'</div>'
+      +'<div class="kmeta">'+esc(k.station)+' &middot; '+esc(k.status)+(late?' &middot; Late':"")+'</div></div>'
+      +'<div class="timer num'+(late?" late":"")+'" data-started="'+k.started+'">'+mins+' min</div></div>'
+      +'<ul class="kitems">'+k.items.map(function(l){
+          return '<li><strong>'+l.qty+' x '+esc(l.name)+'</strong>'+(l.mods.length?'<div class="mods">'+esc(l.mods.join(", "))+'</div>':"")+'</li>';
+        }).join("")+'</ul>'+btn+'</div>';
+  }).join("");
+}
+function billLines(){
+  if(state.billTarget==="Takeaway") return state.cart;
+  var t=tableById(state.billTarget);
+  return t ? t.order : [];
+}
+function billMath(){
+  var sub=linesTotal(billLines());
+  var service=Math.round(sub*0.05);
+  var rate = state.payMethod==="Cash" ? 0.15 : 0.08;
+  var tax=Math.round((sub+service)*rate);
+  return {sub:sub, service:service, tax:tax, rate:rate, total:sub+service+tax};
+}
+function renderBill(doneMsg){
+  document.getElementById("billTitle").textContent="Bill, "+state.billTarget;
+  var el=document.getElementById("billBody");
+  if(doneMsg){
+    el.innerHTML='<div class="confirm-panel"><h2>Paid. Thank you.</h2><p>'+esc(doneMsg)+'</p>'
+      +'<div class="btn-row"><button class="secondary" data-action="nav" data-view="tables">Tables</button>'
+      +'<button class="primary" data-action="new-order">New order</button></div></div>';
+    return;
+  }
+  var lines=billLines();
+  if(!lines.length){
+    el.innerHTML='<div class="empty">No open bill for '+esc(state.billTarget)+'. Start an order first, or open a table with a running order.</div>'
+      +'<button class="primary" style="margin-top:12px" data-action="nav" data-view="tables">Go to tables</button>';
+    return;
+  }
+  var m=billMath();
+  var methods=["Cash","Card","JazzCash","Easypaisa"];
+  el.innerHTML='<div class="card"><ul class="bill-lines">'+lines.map(function(l){
+      return '<li><span>'+l.qty+' x '+esc(l.name)+(l.mods.length?'<span class="mods">'+esc(l.mods.join(", "))+'</span>':"")+'</span><span class="num">'+rs(l.price*l.qty)+'</span></li>';
+    }).join("")+'</ul>'
+    +'<div class="totals"><div><span>Subtotal</span><span class="num">'+rs(m.sub)+'</span></div>'
+    +'<div><span>Service charge 5%</span><span class="num">'+rs(m.service)+'</span></div>'
+    +'<div><span>Tax '+(m.rate*100)+'% ('+esc(state.payMethod)+', Karachi demo)</span><span class="num">'+rs(m.tax)+'</span></div>'
+    +'<div class="grand"><span>Total</span><span class="num">'+rs(m.total)+'</span></div></div></div>'
+    +'<h2 style="font-size:19px;margin:18px 0 4px">Payment</h2>'
+    +'<div class="pay-grid">'+methods.map(function(p){
+        return '<button class="pay-btn'+(state.payMethod===p?" selected":"")+'" data-action="pay-method" data-method="'+p+'">'+p+'</button>';
+      }).join("")+'</div>'
+    +'<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">'
+    +'<div><strong>Split bill</strong><div class="muted">Share equally between people.</div></div>'
+    +'<div class="stepper"><button data-action="split-minus" aria-label="Fewer people">-</button><span class="val num">'+state.split+'</span><button data-action="split-plus" aria-label="More people">+</button></div></div>'
+    +(state.split>1?'<p class="num" style="font-weight:700;margin:12px 0 0">Each person pays '+rs(Math.ceil(m.total/state.split))+'</p>':"")
+    +'</div>'
+    +'<button class="primary" style="margin-top:16px" data-action="pay">Pay '+rs(m.total)+' by '+esc(state.payMethod)+'</button>'
+    +'<p class="note">Demo tax: Sindh cash 15%, digital 8%, as checked December 2026. Real rates stay configurable per outlet and are re-verified at launch. Service charge is separate from tax.</p>';
+}
+function renderMenu(){
+  var html="";
+  CATEGORIES.slice(1).forEach(function(cat){
+    html+='<h2 style="font-size:18px;margin:16px 0 4px">'+esc(cat)+'</h2>';
+    MENU.filter(function(m){return m.cat===cat;}).forEach(function(m){
+      var on=state.available[m.id];
+      html+='<div class="menu-row"><div class="grow"><strong style="font-size:16px">'+esc(m.name)+'</strong>'
+        +'<div class="muted num">'+rs(m.price)+' &middot; '+esc(m.station)+'</div></div>'
+        +'<button class="switch '+(on?"on":"off")+'" data-action="menu-toggle" data-id="'+m.id+'">'+(on?"On":"Off")+'</button></div>';
+    });
+  });
+  document.getElementById("menuList").innerHTML=html;
+}
+var EXTRACT=[
+  {cat:"Burgers and Rolls", name:"Zinger Burger", price:450, low:false},
+  {cat:"Burgers and Rolls", name:"Chicken Mayo Roll", price:280, low:false},
+  {cat:"Burgers and Rolls", name:"Masala Fries", price:220, low:false},
+  {cat:"Desi and BBQ", name:"Chicken Biryani", price:350, low:false},
+  {cat:"Desi and BBQ", name:"Chicken Tikka Piece", price:320, low:true},
+  {cat:"Chai and Drinks", name:"Doodh Patti Chai", price:120, low:false},
+  {cat:"Chai and Drinks", name:"Cold Coffee", price:350, low:false},
+  {cat:"Deals and Desserts", name:"Deal: Zinger, Fries, Drink", price:690, low:false}
+];
+var extractConfirmed={};
+function renderSetup(){
+  var el=document.getElementById("setupExtract");
+  if(state.setupDone){
+    el.innerHTML='<div class="confirm-panel"><h2>Demo menu is ready</h2><p>8 demo items confirmed. In the real setup the owner then adds tables, staff PINs, payments, and does one guided test order. Demo time shown for the story: 6 min 40 sec.</p>'
+      +'<button class="primary" data-action="new-order">Try the order flow</button></div>';
+    return;
+  }
+  if(!state.setupShown){ el.innerHTML=""; return; }
+  var done=EXTRACT.filter(function(r,i){return extractConfirmed[i];}).length;
+  el.innerHTML='<div class="card" style="padding:8px 16px 16px"><h2 style="font-size:20px;margin:10px 0 4px">Step 2: confirm extracted items</h2>'
+    +'<p class="muted">Demo extraction. One row is highlighted because the price was hard to read. Nothing goes live until the owner confirms every row.</p>'
+    +'<div style="overflow-x:auto"><table class="extract"><thead><tr><th>Confirm</th><th>Category</th><th>Item</th><th>Price</th><th></th></tr></thead><tbody>'
+    +EXTRACT.map(function(r,i){
+        return '<tr'+(r.low?' class="low"':'')+'><td><input class="confirm-check" type="checkbox" data-action-change="setup-row" data-index="'+i+'"'+(extractConfirmed[i]?" checked":"")+' aria-label="Confirm '+esc(r.name)+'"></td>'
+          +'<td>'+esc(r.cat)+'</td><td><strong>'+esc(r.name)+'</strong></td><td class="num">'+rs(r.price)+'</td>'
+          +'<td>'+(r.low?'<span class="low-tag">Check price</span>':"")+'</td></tr>';
+      }).join("")
+    +'</tbody></table></div>'
+    +'<div class="btn-row"><button class="secondary" data-action="setup-confirm-all">Confirm all rows</button>'
+    +'<button class="primary" data-action="setup-finish"'+(done===EXTRACT.length?"":" disabled")+'>Finish demo setup ('+done+'/'+EXTRACT.length+')</button></div></div>';
+}
+function renderHisaab(){
+  var h=state.hisaab;
+  var el=document.getElementById("hisaabBody");
+  if(state.dayClosed){
+    el.innerHTML='<div class="confirm-panel"><h2>Day closed</h2><p>Demo day summary saved. Sales '+rs(h.sales)+' from '+h.orders+' orders. Expected cash '+rs(h.expectedCash)+'.</p>'
+      +'<button class="secondary" data-action="day-reopen">Reopen demo day</button></div>';
+    return;
+  }
+  el.innerHTML='<div class="stat-grid">'
+    +'<div class="stat hero"><div class="label">Today sales</div><div class="value num">'+rs(h.sales)+'</div></div>'
+    +'<div class="stat"><div class="label">Orders</div><div class="value num">'+h.orders+'</div></div>'
+    +'<div class="stat"><div class="label">Expected cash in drawer</div><div class="value num">'+rs(h.expectedCash)+'</div></div>'
+    +'<div class="stat"><div class="label">Udhaar given today</div><div class="value num">'+rs(h.udhaar)+'</div></div></div>'
+    +'<div class="card"><h2 style="font-size:19px;margin-bottom:8px">Money by method</h2>'
+    +'<div class="totals" style="border-top:0;margin-top:0;padding-top:0">'
+    +'<div><span>Cash expected</span><span class="num">'+rs(h.expectedCash)+'</span></div>'
+    +'<div><span>JazzCash and Easypaisa</span><span class="num">'+rs(h.wallet)+'</span></div>'
+    +'<div><span>Card</span><span class="num">'+rs(h.card)+'</span></div></div></div>'
+    +'<div class="card" style="margin-top:12px"><h2 style="font-size:19px;margin-bottom:8px">Discounts and voids</h2>'
+    +'<div class="totals" style="border-top:0;margin-top:0;padding-top:0">'
+    +'<div><span>Discounts, '+h.discountCount+' bills</span><span class="num">'+rs(h.discounts)+'</span></div>'
+    +'<div><span>Voids, '+h.voidCount+' bills, with reasons</span><span class="num">'+rs(h.voids)+'</span></div></div>'
+    +'<p class="note">In the real app every discount and void shows who did it, when, and why.</p></div>'
+    +'<button class="primary" style="margin-top:16px" data-action="day-close">Close the day</button>'
+    +'<p class="note">Day closing target: under 2 minutes, expected cash against counted cash.</p>';
+}
+function renderAll(){
+  renderTargets(); renderCats(); renderItems(); renderPanel(); renderConfirm();
+  renderTables(); renderKitchen(); renderMenu(); renderSetup(); renderHisaab();
+  if(state.view==="bill") renderBill();
+}
+function addToCart(item, mods, extra){
+  var modNames=(mods||[]).map(function(m){return m.name;});
+  var price=item.price+(extra||0);
+  var key=item.id+"|"+modNames.join(",");
+  var found=state.cart.filter(function(l){return l.key===key;})[0];
+  if(found) found.qty+=1;
+  else state.cart.push({key:key, itemId:item.id, name:item.name, price:price, qty:1, mods:modNames, station:item.station});
+  state.confirmMsg="";
+  renderItems(); renderPanel(); renderConfirm();
+}
+function openSheet(html){
+  document.getElementById("sheetBody").innerHTML=html;
+  document.getElementById("sheetWrap").classList.add("open");
+}
+function closeSheet(){ document.getElementById("sheetWrap").classList.remove("open"); }
+function openOptions(id){
+  var item=itemById(id);
+  modDraft={itemId:id, selected:{}};
+  renderModSheet(item);
+}
+function renderModSheet(item){
+  var extra=MODIFIERS.filter(function(m){return modDraft.selected[m.id];}).reduce(function(s,m){return s+m.price;},0);
+  openSheet('<h2>'+esc(item.name)+'</h2><p class="muted">Pick options, then add. Base price '+rs(item.price)+'.</p>'
+    +MODIFIERS.map(function(m){
+        return '<button class="mod-chip'+(modDraft.selected[m.id]?" selected":"")+'" data-action="mod-toggle" data-id="'+m.id+'"><span>'+esc(m.name)+'</span><span class="num">'+(m.price?"+"+rs(m.price):"Free")+'</span></button>';
+      }).join("")
+    +'<button class="primary" style="margin-top:16px" data-action="mod-add">Add to order, '+rs(item.price+extra)+'</button>'
+    +'<button class="secondary" style="margin-top:10px" data-action="sheet-close">Cancel</button>');
+}
+function openCartSheet(){
+  openSheet('<h2>Current order, '+esc(state.target)+'</h2><p class="muted">Check items, then send to kitchen.</p>'
+    +cartLinesHtml()
+    +'<div class="totals"><div class="grand"><span>Total</span><span class="num">'+rs(linesTotal(state.cart))+'</span></div></div>'
+    +'<button class="primary" style="margin-top:14px" data-action="send">Send to Kitchen</button>'
+    +'<button class="secondary" style="margin-top:10px" data-action="request-bill">Request bill</button>'
+    +'<button class="secondary" style="margin-top:10px" data-action="sheet-close">Keep adding items</button>');
+}
+function sendToKitchen(){
+  if(!state.cart.length){ toast("Add at least one item first."); return; }
+  var byStation={};
+  state.cart.forEach(function(l){
+    if(!byStation[l.station]) byStation[l.station]=[];
+    byStation[l.station].push(line(l.name,l.price,l.qty,l.mods.slice()));
+  });
+  Object.keys(byStation).forEach(function(st){
+    state.kitchen.unshift({id:"K"+Date.now()+st, target:state.target, station:st, started:Date.now(), status:"New", items:byStation[st]});
+  });
+  if(state.target!=="Takeaway"){
+    var t=tableById(state.target);
+    if(t){
+      if(t.state==="free"){ t.mins=0; }
+      t.state="occupied";
+      state.cart.forEach(function(l){ t.order.push(line(l.name,l.price,l.qty,l.mods.slice())); });
+    }
+  }
+  var count=cartCount(), total=linesTotal(state.cart), target=state.target;
+  state.cart=[]; closeSheet();
+  state.confirmMsg=count+" items for "+target+", "+rs(total)+". Kitchen and chai counter cards are ready in the Kitchen view.";
+  showView("orders");
+}
+function requestBill(target){
+  var id=target||state.target;
+  if(id==="Takeaway"){ state.billTarget="Takeaway"; showView("bill"); return; }
+  var t=tableById(id);
+  if(t && state.cart.length && state.target===id){
+    state.cart.forEach(function(l){ t.order.push(line(l.name,l.price,l.qty,l.mods.slice())); });
+    state.cart=[]; renderItems(); renderPanel();
+  }
+  if(t && t.order.length){ t.state="bill"; }
+  state.billTarget=id; closeSheet();
+  toast("Bill requested for "+id+". Counter can open the bill now.");
+  showView("tables"); renderTableDetail(id);
+}
+document.addEventListener("click", function(ev){
+  var btn=ev.target.closest("[data-action]");
+  if(!btn) return;
+  var action=btn.getAttribute("data-action");
+  if(action==="nav"){ showView(btn.getAttribute("data-view")); }
+  else if(action==="target"){ state.target=btn.getAttribute("data-target"); state.confirmMsg=""; renderTargets(); renderPanel(); renderConfirm(); }
+  else if(action==="category"){ state.category=btn.getAttribute("data-cat"); renderCats(); renderItems(); }
+  else if(action==="add"){ addToCart(itemById(btn.getAttribute("data-id")), [], 0); }
+  else if(action==="options"){ openOptions(btn.getAttribute("data-id")); }
+  else if(action==="mod-toggle"){
+    var mid=btn.getAttribute("data-id");
+    modDraft.selected[mid]=!modDraft.selected[mid];
+    renderModSheet(itemById(modDraft.itemId));
+  }
+  else if(action==="mod-add"){
+    var item=itemById(modDraft.itemId);
+    var chosen=MODIFIERS.filter(function(m){return modDraft.selected[m.id];});
+    var extra=chosen.reduce(function(s,m){return s+m.price;},0);
+    addToCart(item, chosen, extra); closeSheet();
+    toast(item.name+" added with options.");
+  }
+  else if(action==="qty-plus"){ state.cart[+btn.getAttribute("data-index")].qty+=1; renderItems(); renderPanel(); if(document.getElementById("sheetWrap").classList.contains("open")) openCartSheet(); }
+  else if(action==="qty-minus"){
+    var i=+btn.getAttribute("data-index");
+    state.cart[i].qty-=1;
+    if(state.cart[i].qty<=0) state.cart.splice(i,1);
+    renderItems(); renderPanel(); if(document.getElementById("sheetWrap").classList.contains("open")) openCartSheet();
+  }
+  else if(action==="cart-open"){ openCartSheet(); }
+  else if(action==="sheet-close"){ closeSheet(); }
+  else if(action==="send"){ sendToKitchen(); }
+  else if(action==="new-order"){ state.confirmMsg=""; state.cart=[]; showView("orders"); }
+  else if(action==="request-bill"){ requestBill(); }
+  else if(action==="table-open"){ renderTables(); renderTableDetail(btn.getAttribute("data-id")); }
+  else if(action==="table-start"){ state.target=btn.getAttribute("data-id"); state.confirmMsg=""; showView("orders"); }
+  else if(action==="table-bill"){ state.billTarget=btn.getAttribute("data-id"); state.split=1; showView("bill"); }
+  else if(action==="table-request-bill"){ requestBill(btn.getAttribute("data-id")); }
+  else if(action==="bill-open"){ state.billTarget=state.target; state.split=1; showView("bill"); }
+  else if(action==="station"){ state.station=btn.getAttribute("data-station"); renderKitchen(); }
+  else if(action==="kitchen-status"){
+    var k=state.kitchen.filter(function(x){return x.id===btn.getAttribute("data-id");})[0];
+    if(k) k.status=btn.getAttribute("data-status");
+    renderKitchen();
+  }
+  else if(action==="kitchen-done"){
+    state.kitchen=state.kitchen.filter(function(x){return x.id!==btn.getAttribute("data-id");});
+    renderKitchen(); toast("Card cleared. Order served.");
+  }
+  else if(action==="pay-method"){ state.payMethod=btn.getAttribute("data-method"); renderBill(); }
+  else if(action==="split-plus"){ state.split=Math.min(12,state.split+1); renderBill(); }
+  else if(action==="split-minus"){ state.split=Math.max(1,state.split-1); renderBill(); }
+  else if(action==="pay"){
+    var m=billMath();
+    state.hisaab.sales+=m.total; state.hisaab.orders+=1;
+    if(state.payMethod==="Cash") state.hisaab.expectedCash+=m.total;
+    else if(state.payMethod==="Card") state.hisaab.card+=m.total;
+    else state.hisaab.wallet+=m.total;
+    var paidTarget=state.billTarget;
+    if(paidTarget==="Takeaway"){ state.cart=[]; }
+    else { var t=tableById(paidTarget); if(t){ t.state="free"; t.mins=0; t.order=[]; } }
+    renderPanel(); renderTables(); renderHisaab();
+    renderBill(paidTarget+" paid "+rs(m.total)+" by "+state.payMethod+(state.split>1?", split between "+state.split+" people":"")+". Hisaab updated.");
+  }
+  else if(action==="menu-toggle"){
+    var id=btn.getAttribute("data-id");
+    state.available[id]=!state.available[id];
+    renderMenu(); renderItems();
+  }
+  else if(action==="setup-demo"){ state.setupShown=true; state.setupDone=false; renderSetup(); toast("Demo extraction ready. Confirm every row."); }
+  else if(action==="setup-confirm-all"){ EXTRACT.forEach(function(r,i){ extractConfirmed[i]=true; }); renderSetup(); }
+  else if(action==="setup-finish"){ state.setupDone=true; renderSetup(); }
+  else if(action==="day-close"){
+    openSheet('<h2>Close the day?</h2><p class="muted">Expected cash '+rs(state.hisaab.expectedCash)+'. In the real app the owner counts cash, enters it, and confirms with a PIN. A closed day cannot be edited.</p>'
+      +'<button class="primary" style="margin-top:14px" data-action="day-close-confirm">Yes, close demo day</button>'
+      +'<button class="secondary" style="margin-top:10px" data-action="sheet-close">Not yet</button>');
+  }
+  else if(action==="day-close-confirm"){ state.dayClosed=true; closeSheet(); renderHisaab(); }
+  else if(action==="day-reopen"){ state.dayClosed=false; renderHisaab(); }
+});
+document.addEventListener("change", function(ev){
+  var el=ev.target.closest("[data-action-change]");
+  if(!el) return;
+  if(el.getAttribute("data-action-change")==="setup-row"){
+    extractConfirmed[+el.getAttribute("data-index")]=el.checked;
+    renderSetup();
+  }
+});
+document.getElementById("searchInput").addEventListener("input", function(ev){
+  state.search=ev.target.value; renderItems();
+});
+document.getElementById("sheetWrap").addEventListener("click", function(ev){
+  if(ev.target===this) closeSheet();
+});
+setInterval(function(){
+  document.querySelectorAll(".timer[data-started]").forEach(function(el){
+    el.textContent=elapsedMin(+el.getAttribute("data-started"))+" min";
+  });
+},20000);
+renderAll();
+showView("orders");
+</script>
+</body>
+</html>

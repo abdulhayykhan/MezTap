@@ -3,8 +3,8 @@
 | Field | Value |
 | --- | --- |
 | Document | Roadmap |
-| Version | 1.0 |
-| Status | Phase 0 in progress, 22 December 2026 |
+| Version | 1.1 |
+| Status | Phase 0 in progress, 22 December 2026. Clickable prototype built, waiter and owner validation not done yet |
 | Owner | [Abdul Hayy Khan](https://abdulhayykhan.dev) |
 | Related documents | [Blueprint](BLUEPRINT.md), [PRD](PRD.md), [Decisions](DECISIONS.md), [Validation](VALIDATION.md), [README](../README.md) |
 
@@ -36,7 +36,7 @@ Phase 0 runs without spending money, contacting customers at scale, or building 
 | 0.2 | Documentation set: PRD, Decisions, Roadmap, Design, Validation | Docs linked from README | Docs consistent with the Blueprint |
 | 0.3 | 10 owner conversations in Karachi | Interview notes with exact owner words | Owners confirm the problem in their own words |
 | 0.4 | Menu photo test on 10 real menu cards | Extraction scoring sheets | At least 90 percent of items and prices correct before owner confirmation |
-| 0.5 | Clickable mobile prototype of the 3-tap order | Waiter timing test results | Order sent in under 30 seconds by a real waiter |
+| 0.5 | Clickable mobile prototype of the 3-tap order. Prototype built 22 December 2026 at `prototype/index.html`, validation not done yet | Waiter timing test results | Order sent in under 30 seconds by a real waiter |
 | 0.6 | Pilot outlet selection | 3 outlets with warm introductions | Owners agree to free pilot terms and rush observation |
 
 Interview, extraction, and timing protocols are in [Validation](VALIDATION.md).
@@ -139,4 +139,5 @@ No setup fee at any phase. Payment by JazzCash, Easypaisa, or bank transfer. Ann
 | Version | Date | Change |
 | --- | --- | --- |
 | 1.0 | 22 December 2026 | First roadmap: Phase 0 validation, Phase 1 counter core, Phase 2 profit layer, Phase 3 growth layer, gates, kill criteria, pricing by phase |
+| 1.1 | 22 December 2026 | Phase 0 step 0.5 prototype marked built at `prototype/index.html`. Waiter timing validation remains pending, no gate claimed passed |
 

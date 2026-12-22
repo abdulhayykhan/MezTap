@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Document | Decision Log |
-| Version | 1.0 |
+| Version | 1.1 |
 | Status | Living document, started 22 December 2026 |
 | Owner | [Abdul Hayy Khan](https://abdulhayykhan.dev) |
 | Related documents | [Blueprint](BLUEPRINT.md), [Brand Guide](BRAND.md), [PRD](PRD.md), [Roadmap](ROADMAP.md), [Validation](VALIDATION.md), [README](../README.md) |
@@ -145,6 +145,14 @@ Rules:
 - Reason: Preparation is cheap and reversible. Spending, outreach, and building are not.
 - Alternatives rejected: Pausing everything until after finals, which wastes the gap. Starting the build before validation.
 
+### D-17: Free deployment on Vercel Hobby until charging
+
+- Date: 22 December 2026
+- Decision: Deployment stays free for now. The validation prototype and the free pilot run on Vercel Hobby. The frontend stays a portable static PWA with a Supabase backend, so the host can change without a rewrite. Before charging customers, re-evaluate Vercel Pro versus Cloudflare Pages, because Vercel Hobby terms are personal and non-commercial only.
+- Reason: Zero hosting cost while MezTap has no revenue, with no lock-in. A static frontend plus Supabase keeps the move to another host a configuration change, not a rebuild.
+- Alternatives rejected: Paying for hosting before validation. Building on host-specific features that would make leaving expensive. Treating a free personal tier as dependable commercial infrastructure.
+- Follow-up: Record the host decision again before the first paying outlet, with current plan terms and prices verified at that time. Domain purchase stays deferred under OD-01.
+
 ## 3. Open decisions
 
 | ID | Decision needed | Needed before | Notes |
@@ -163,4 +171,5 @@ Rules:
 | Version | Date | Change |
 | --- | --- | --- |
 | 1.0 | 22 December 2026 | Decision log seeded with D-01 to D-16 and open decisions OD-01 to OD-08 |
+| 1.1 | 22 December 2026 | D-17 added: free deployment on Vercel Hobby for prototype and free pilot, portable static PWA with Supabase backend, re-evaluate Vercel Pro versus Cloudflare Pages before charging |
 
