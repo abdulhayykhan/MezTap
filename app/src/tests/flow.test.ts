@@ -207,3 +207,94 @@ describe('price edit and day close lock', () => {
     expect(reopened.dayCloses.find((c) => c.date === todayKey() && !c.reopenedAt)).toBeUndefined()
   })
 })
+
+import { isDayClosed, splitGroupRemainingPaisa, tradingBlockReason } from '../lib/orders'
+
+describe('day closed trading lock', () => {
+  const close = {
+    id: 'close-1',
+    date: todayKey(),
+    expectedCashPaisa: 0,
+    countedCashPaisa: 0,
+    variancePaisa: 0,
+    closedBy: 'staff-1',
+    closedAt: nowIso(),
+    reopenedBy: null,
+    reopenedAt: null,
+    reopenReason: '',
+  }
+
+  it('blocks trading while today is closed and unreopened', async () => {
+    const state = await demoState()
+    expect(isDayClosed(state)).toBe(false)
+    expect(tradingBlockReason(state)).toBeNull()
+    const closed = { ...state, dayCloses: [close] }
+    expect(isDayClosed(closed)).toBe(true)
+    expect(tradingBlockReason(closed)).toBe('day-closed')
+  })
+
+  it('reopening with reason unlocks trading again', async () => {
+    const state = await demoState()
+    const reopened = {
+      ...state,
+      dayCloses: [{ ...close, reopenedBy: 'staff-1', reopenedAt: nowIso(), reopenReason: 'Late order' }],
+    }
+    expect(isDayClosed(reopened)).toBe(false)
+    expect(tradingBlockReason(reopened)).toBeNull()
+  })
+
+  it('a close from another date does not lock today', async () => {
+    const state = await demoState()
+    const yesterday = new Date()
+    yesterday.setDate(yesterday.getDate() - 1)
+    const old = { ...state, dayCloses: [{ ...close, date: todayKey(yesterday) }] }
+    expect(isDayClosed(old)).toBe(false)
+  })
+})
+
+describe('split bill settled message balance', () => {
+  it('reports remaining balance on the unpaid sibling split bill', async () => {
+    const state = await demoState()
+    const groupId = newId()
+    const settled = makeOrder(state.tables[0].id, state.items[0].id)
+    settled.splitGroupId = groupId
+    settled.status = 'paid'
+    const unpaid = makeOrder(state.tables[0].id, state.items[0].id)
+    unpaid.id = newId()
+    unpaid.number = 2
+    unpaid.splitGroupId = groupId
+    unpaid.status = 'billed'
+    unpaid.billedTotals = {
+      subtotalPaisa: 50000,
+      discountPaisa: 0,
+      serviceChargePaisa: 0,
+      taxPaisa: 0,
+      totalPaisa: 50000,
+      taxBps: 0,
+      serviceChargeBps: 0,
+    }
+    const withSplit = { ...state, orders: [settled, unpaid], payments: [] }
+    expect(splitGroupRemainingPaisa(withSplit, settled)).toBe(50000)
+    const partPaid: Payment = {
+      id: newId(),
+      orderId: unpaid.id,
+      method: 'udhaar',
+      amountPaisa: 20000,
+      tenderedPaisa: 20000,
+      customerName: 'Test',
+      kind: 'payment',
+      linkedPaymentId: null,
+      createdAt: nowIso(),
+      createdBy: 'staff-1',
+    }
+    expect(splitGroupRemainingPaisa({ ...withSplit, payments: [partPaid] }, settled)).toBe(30000)
+    const siblingPaid = { ...withSplit, orders: [settled, { ...unpaid, status: 'paid' as const }] }
+    expect(splitGroupRemainingPaisa(siblingPaid, settled)).toBe(0)
+  })
+
+  it('non-split order has no sibling balance', async () => {
+    const state = await demoState()
+    const order = makeOrder(state.tables[0].id, state.items[0].id)
+    expect(splitGroupRemainingPaisa({ ...state, orders: [order] }, order)).toBe(0)
+  })
+})

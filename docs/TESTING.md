@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Document | Testing checklist, results, and known limits |
-| Version | 1.0 |
+| Version | 1.1 |
 | Status | End-to-end pass completed 23 December 2026 |
 | Owner | [Abdul Hayy Khan](https://abdulhayykhan.dev) |
 | Related documents | [PRD](PRD.md), [Features](FEATURES.md), [Validation](VALIDATION.md), [Changelog](CHANGELOG.md), [README](../README.md) |
@@ -33,7 +33,7 @@ npm run build
 
 ## 2. Automated suite
 
-67 tests in 5 files, all passing on 23 December 2026:
+72 tests in 5 files, all passing on 23 December 2026:
 
 | File | Tests | Covers |
 | --- | --- | --- |
@@ -41,7 +41,7 @@ npm run build
 | `app/src/tests/outbox.test.ts` | 5 | Outbox queue, hisaab basics |
 | `app/src/tests/core.test.ts` | 29 | Money and paisa display, tax by city and method, blended tax, discount PIN boundary, split sums, closing variance, expected cash, bill snapshot hisaab, extraction parsing, export CSV and JSON, WhatsApp phone normalisation, receipt wrapping |
 | `app/src/tests/store.test.ts` | 19 | Synchronous sequential updates, update plus audit, setup sequence persistence, local date boundary, state migration, outbox dedupe and prune, local-mode pending retention, PIN limiter persistence, demo modifier scoping |
-| `app/src/tests/flow.test.ts` | 6 | Order to kitchen to bill to pay, kitchen rounds, digital tax with hisaab agreement, setup to sign-in PIN, price edit versions, day close lock and reopen |
+| `app/src/tests/flow.test.ts` | 11 | Order to kitchen to bill to pay, kitchen rounds, digital tax with hisaab agreement, setup to sign-in PIN, price edit versions, day close lock and reopen, day-closed trading lock, split sibling remaining balance |
 
 Typecheck is clean. Lint reports 0 errors and 11 fast-refresh export warnings. Production build passes.
 
@@ -60,6 +60,8 @@ Live testing at [meztap.vercel.app](https://meztap.vercel.app) plus local audit 
 | Udhaar and khata repayment | Fixed. Repayment recorded and outstanding reduced |
 | Menu price edit | Fixed. Display price, item version, and menu version move together |
 | Day closing lock and reopen | Fixed. Banner, locked actions, reopen with reason and PIN |
+| Trading after day closing, live retest | Fixed. Creating orders, adding lines, quantity, discount, hold, bill request, Send to Kitchen, split, void, and payments are blocked with a clear Roman Urdu and English message while today is closed. Hisaab viewing and reopen with reason and owner PIN still work |
+| Split bill settled toast, live retest | Fixed. Settling one split bill by udhaar while a sibling bill is unpaid now reports the remaining amount and that the table is still occupied, instead of saying the table is free |
 | Reserved table ordering | Fixed. Blocked with a clear message |
 | Role restrictions | Fixed. Navigation, keyboard, and screens enforce the role matrix |
 | Demo outlet safety | Fixed. Real outlet data cannot be wiped without warning and owner PIN |
@@ -99,3 +101,4 @@ Other fixes in this round: digital tax on full payment, bill snapshot so history
 | Version | Date | Change |
 | --- | --- | --- |
 | 1.0 | 23 December 2026 | Testing document created with the first end-to-end pass, 67 automated tests, issues, fixes, deferred items, and known limits |
+| 1.1 | 23 December 2026 | Live retest fixes: day-closed trading lock and split settled message, suite at 72 tests |

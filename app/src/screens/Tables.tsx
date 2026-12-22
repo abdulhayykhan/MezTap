@@ -3,7 +3,7 @@ import { useStore } from '../store/state'
 import { Chip, EmptyState, GhostButton, PrimaryButton, Sheet } from '../components/ui'
 import { formatRs } from '../lib/money'
 import { elapsedMinutes } from '../lib/ids'
-import { openOrderForTable, tableRunningTotal, tableState } from '../lib/orders'
+import { DAY_CLOSED_MESSAGE, isDayClosed, openOrderForTable, tableRunningTotal, tableState } from '../lib/orders'
 import { newId, nowIso } from '../lib/ids'
 import type { Nav } from './Orders'
 import { useLang } from '../lib/i18n'
@@ -46,6 +46,8 @@ export default function Tables({ nav }: Readonly<{ nav: Nav }>) {
   }, [])
   void tick
 
+  const dayClosed = isDayClosed(state)
+  const dayClosedMessage = t(DAY_CLOSED_MESSAGE.english, DAY_CLOSED_MESSAGE.romanUrdu)
   const selected = state.tables.find((t) => t.id === selectedId)
   const selectedOrder = selected ? openOrderForTable(state, selected.id) : undefined
   const freeTables = state.tables.filter((t) => tableState(state, t) === 'free')
@@ -135,6 +137,9 @@ export default function Tables({ nav }: Readonly<{ nav: Nav }>) {
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 pb-28 pt-4 lg:pb-8">
+      {dayClosed ? (
+        <p className="mb-3 rounded-xl bg-chili/10 p-3 text-sm font-bold text-chili" role="alert">{dayClosedMessage}</p>
+      ) : null}
       <p className="mb-4 flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold text-muted-brand" aria-label={t('Table colours', 'Table ke rang')}>
         <span><span className="mr-1 inline-block h-3 w-3 rounded-full border border-deep/30 bg-white align-middle" />{t('Free', 'Khaali')}</span>
         <span><span className="mr-1 inline-block h-3 w-3 rounded-full bg-mez align-middle" />{t('Occupied', 'Bhara hua')}</span>
@@ -188,7 +193,7 @@ export default function Tables({ nav }: Readonly<{ nav: Nav }>) {
               ) : null}
               <div className="mt-4 grid grid-cols-2 gap-2">
                 <PrimaryButton
-                  disabled={selected.billRequested || selectedOrder.status === 'billed'}
+                  disabled={dayClosed || selected.billRequested || selectedOrder.status === 'billed'}
                   onClick={() => nav.go('orders', selectedOrder.id, selected.id)}
                 >
                   {t('Add round', 'Naya round add karo')}
@@ -240,7 +245,7 @@ export default function Tables({ nav }: Readonly<{ nav: Nav }>) {
               ) : (
                 <>
                   <p className="text-sm text-muted-brand">{t('This table is free.', 'Table khaali hai.')}</p>
-                  <PrimaryButton className="mt-4 w-full" onClick={() => nav.go('orders', undefined, selected.id)}>{t('Start order', 'Order shuru karo')}</PrimaryButton>
+                  <PrimaryButton className="mt-4 w-full" disabled={dayClosed} onClick={() => nav.go('orders', undefined, selected.id)}>{t('Start order', 'Order shuru karo')}</PrimaryButton>
                   <GhostButton className="mt-2 w-full" onClick={() => toggleReserved(selected.id)}>
                     {t('Reserve table', 'Table reserve karo')}
                   </GhostButton>

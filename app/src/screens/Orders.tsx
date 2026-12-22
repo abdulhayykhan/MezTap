@@ -5,7 +5,7 @@ import { Chip, EmptyState, Field, GhostButton, ManagerPinSheet, PrimaryButton, S
 import { formatRs } from '../lib/money'
 import { calculateBill, discountNeedsManagerPin, lineTotalPaisa, subtotalPaisa, type BillTotals } from '../lib/billing'
 import { newId, nowIso } from '../lib/ids'
-import { openOrderForTable } from '../lib/orders'
+import { DAY_CLOSED_MESSAGE, isDayClosed, openOrderForTable } from '../lib/orders'
 import { useLang } from '../lib/i18n'
 
 export interface Nav {
@@ -189,7 +189,11 @@ export default function Orders({ nav, initialOrderId, initialTableId }: Readonly
 
   const items = filterMenuItems(state.items, categoryId, search)
 
+  const dayClosed = isDayClosed(state)
+  const dayClosedMessage = t(DAY_CLOSED_MESSAGE.english, DAY_CLOSED_MESSAGE.romanUrdu)
+
   function blockedReason(): string | null {
+    if (dayClosed) return dayClosedMessage
     if (order?.status === 'billed') return t('This bill is already made. New items cannot be added. Open the bill, or start a new order.', 'Is ka Bill ban chuka hai. Naye item nahi add ho sakte. Bill kholo, ya naya Order shuru karo.')
     if (type === 'dine-in' && state.tables.length === 0) return t('No tables are set up, so dine-in cannot start. Ask the manager to add tables in Settings, or use Takeaway.', 'Koi Table set nahi hai, is liye yahin khana shuru nahi ho sakta. Manager se Settings mein Table add karwao, ya Parcel use karo.')
     if (type === 'dine-in' && !tableId) return t('Choose a table first.', 'Pehle Table chuno.')
@@ -251,6 +255,7 @@ export default function Orders({ nav, initialOrderId, initialTableId }: Readonly
   }
 
   function changeQty(lineId: string, delta: number) {
+    if (dayClosed) { setSentMessage(dayClosedMessage); return }
     if (!order) return
     const line = order.lines.find((l) => l.id === lineId)
     if (line?.sentAt) {
@@ -263,6 +268,7 @@ export default function Orders({ nav, initialOrderId, initialTableId }: Readonly
   }
 
   function sendToKitchen() {
+    if (dayClosed) { setSentMessage(dayClosedMessage); return }
     if (!order) return
     const unsent = order.lines.filter((l) => !l.sentAt)
     if (unsent.length === 0) {
@@ -280,6 +286,7 @@ export default function Orders({ nav, initialOrderId, initialTableId }: Readonly
   }
 
   function holdOrder() {
+    if (dayClosed) { setSentMessage(dayClosedMessage); return }
     if (!order) return
     update((draft) => {
       toggleHeldStatus(draft.orders, order.id)
@@ -287,6 +294,7 @@ export default function Orders({ nav, initialOrderId, initialTableId }: Readonly
   }
 
   function applyDiscount(discount: DiscountInput, byName: string, managerApproved = false) {
+    if (dayClosed) { setSentMessage(dayClosedMessage); return }
     if (!order || !canDiscount) return
     const entry = {
       id: newId(),
@@ -308,6 +316,7 @@ export default function Orders({ nav, initialOrderId, initialTableId }: Readonly
   }
 
   function removeDiscount() {
+    if (dayClosed) { setSentMessage(dayClosedMessage); return }
     if (!order || !canDiscount) return
     const entry = {
       id: newId(),
@@ -328,6 +337,7 @@ export default function Orders({ nav, initialOrderId, initialTableId }: Readonly
   }
 
   function requestBill() {
+    if (dayClosed) { setSentMessage(dayClosedMessage); return }
     if (!order || order.type !== 'dine-in' || !order.tableId) {
       setSentMessage(t('Bill request sent to counter. Counter will make the bill.', 'Bill ki darkhwast counter ko bhej di. Counter Bill banayega.'))
       return
@@ -415,6 +425,9 @@ export default function Orders({ nav, initialOrderId, initialTableId }: Readonly
   return (
     <div className="mx-auto grid w-full max-w-7xl gap-4 px-4 pb-32 pt-4 lg:grid-cols-[1fr_380px] lg:pb-8">
       <section>
+        {dayClosed ? (
+          <p className="mb-3 rounded-xl bg-chili/10 p-3 text-sm font-bold text-chili" role="alert">{dayClosedMessage}</p>
+        ) : null}
         <TargetSelector
           type={type}
           tables={state.tables}

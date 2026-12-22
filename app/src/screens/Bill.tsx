@@ -9,6 +9,7 @@ import { newId, nowIso } from '../lib/ids'
 import { browserPrint, printViaBluetooth, whatsappReceiptLink } from '../services/printing'
 import type { Nav } from './Orders'
 import { useLang } from '../lib/i18n'
+import { DAY_CLOSED_MESSAGE, isDayClosed, splitGroupRemainingPaisa } from '../lib/orders'
 
 type Translate = (english: string, romanUrdu: string) => string
 
@@ -252,6 +253,7 @@ function PaymentPanel({
   people,
   onPeopleChange,
   shares,
+  locked,
 }: Readonly<{
   outletMethods: PaymentMethod[]
   method: PaymentMethod
@@ -269,6 +271,7 @@ function PaymentPanel({
   people: number
   onPeopleChange: (people: number) => void
   shares: number[]
+  locked: boolean
 }>) {
   const { t } = useLang()
   const methods = ([...outletMethods, 'udhaar'] as PaymentMethod[]).filter((m, i, arr) => arr.indexOf(m) === i)
@@ -296,7 +299,7 @@ function PaymentPanel({
         ) : null}
         {tendered && change >= 0 ? <p className="text-base font-bold text-mez">{t('Change back:', 'Baaki paisay wapas karo:')} <span className="money">{formatRs(change)}</span></p> : null}
       </div>
-      <PrimaryButton className="mt-4 w-full" onClick={onAddPayment}>
+      <PrimaryButton className="mt-4 w-full" disabled={locked} onClick={onAddPayment}>
         {paymentButtonLabel(amount, balance, method, t)}
       </PrimaryButton>
       {message ? <p className="mt-3 rounded-xl bg-mez/10 p-3 text-sm font-semibold text-mez">{message}</p> : null}
@@ -407,6 +410,8 @@ export default function Bill({ nav, orderId }: Readonly<{ nav: Nav; orderId?: st
   }
 
   const readOnly = order.status === 'paid' || order.status === 'void'
+  const dayClosed = isDayClosed(state)
+  const dayClosedMessage = t(DAY_CLOSED_MESSAGE.english, DAY_CLOSED_MESSAGE.romanUrdu)
   const paid = paidPaisa(state.payments, order.id)
   const amountNumber = amount.trim() === '' ? null : Number(amount)
   const amountValid = amountNumber === null || (Number.isFinite(amountNumber) && amountNumber > 0)
@@ -473,6 +478,7 @@ export default function Bill({ nav, orderId }: Readonly<{ nav: Nav; orderId?: st
   }
 
   function closeZeroBill() {
+    if (dayClosed) { setMessage(dayClosedMessage); return }
     if (!order || readOnly) return
     const snap = snapshot()
     update(
@@ -494,6 +500,7 @@ export default function Bill({ nav, orderId }: Readonly<{ nav: Nav; orderId?: st
   }
 
   function addPayment() {
+    if (dayClosed) { setMessage(dayClosedMessage); return }
     if (!order || readOnly) return
     if (discountNeedsPin) {
       setMessage(t('This discount is now above the counter limit. A manager PIN is needed before payment.', 'Yeh Discount ab counter ki limit se zyada hai. Payment se pehle manager ka PIN chahiye.'))
@@ -568,11 +575,19 @@ export default function Bill({ nav, orderId }: Readonly<{ nav: Nav; orderId?: st
     setAmount('')
     setTendered('')
     const capNote = capped ? t(' Amount was capped at the balance.', ' Raqam Baaki tak mehdood kar di gayi.') : ''
-    setMessage(
-      newPaid >= totals.totalPaisa
-        ? t('Bill paid. Table is free.', 'Bill ho gaya. Table khaali hai.') + capNote
-        : t('Part payment saved. Balance is still open.', 'Kuch payment save ho gayi. Baaki abhi khula hai.') + capNote,
-    )
+    const splitRemaining = newPaid >= totals.totalPaisa ? splitGroupRemainingPaisa(state, order) : 0
+    if (newPaid >= totals.totalPaisa && splitRemaining > 0) {
+      setMessage(
+        t(
+          `This bill is settled. ${formatRs(splitRemaining)} is still unpaid on the other split bill, so the table is still occupied.`,
+          `Yeh Bill ada ho gaya. Doosray alag Bill par ${formatRs(splitRemaining)} abhi baaki hai, is liye Table abhi bhara hua hai.`,
+        ) + capNote,
+      )
+    } else if (newPaid >= totals.totalPaisa) {
+      setMessage(t('Bill paid. Table is free.', 'Bill ho gaya. Table khaali hai.') + capNote)
+    } else {
+      setMessage(t('Part payment saved. Balance is still open.', 'Kuch payment save ho gayi. Baaki abhi khula hai.') + capNote)
+    }
   }
 
   async function printReceipt() {
@@ -596,6 +611,7 @@ export default function Bill({ nav, orderId }: Readonly<{ nav: Nav; orderId?: st
   }
 
   function splitBlockReason(): string | null {
+    if (dayClosed) return dayClosedMessage
     if (!order || readOnly) return t('This bill is closed, it cannot be split.', 'Yeh Bill band hai, alag nahi ho sakta.')
     if (orderPayments.length > 0) return t('Part payment is already taken, so this bill cannot be split by item now.', 'Kuch payment pehle hi li ja chuki hai, is liye ab yeh Bill item ke hisaab se alag nahi ho sakta.')
     if (order.discount) return t('Remove the discount first, then split by item. Discount does not split cleanly.', 'Pehle Discount hatao, phir item ke hisaab se alag karo. Discount saaf tor par taqseem nahi hota.')
@@ -663,6 +679,7 @@ export default function Bill({ nav, orderId }: Readonly<{ nav: Nav; orderId?: st
   }
 
   function openVoid() {
+    if (dayClosed) { setMessage(dayClosedMessage); return }
     if (!order || readOnly) return
     if (orderPayments.length > 0) {
       setMessage(t('Payment is already taken on this bill, so it cannot be voided here. Ask the owner.', 'Is Bill par payment li ja chuki hai, is liye yahan void nahi ho sakta. Malik se poochho.'))
@@ -672,6 +689,7 @@ export default function Bill({ nav, orderId }: Readonly<{ nav: Nav; orderId?: st
   }
 
   function voidBill(name: string) {
+    if (dayClosed) { setMessage(dayClosedMessage); return }
     if (!order || readOnly) return
     const entry = {
       id: newId(),
@@ -707,6 +725,9 @@ export default function Bill({ nav, orderId }: Readonly<{ nav: Nav; orderId?: st
 
   return (
     <div className="mx-auto grid w-full max-w-5xl gap-4 px-4 pb-28 pt-4 lg:grid-cols-2 lg:pb-8">
+      {dayClosed ? (
+        <p className="rounded-xl bg-chili/10 p-3 text-sm font-bold text-chili lg:col-span-2" role="alert">{dayClosedMessage}</p>
+      ) : null}
       <BillSummary
         order={order}
         tableName={tableName}
@@ -740,6 +761,7 @@ export default function Bill({ nav, orderId }: Readonly<{ nav: Nav; orderId?: st
           people={people}
           onPeopleChange={setPeople}
           shares={shares}
+          locked={dayClosed}
         />
       ) : (
         <section className="rounded-3xl bg-white p-5 shadow-sm">
