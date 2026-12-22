@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Document | Changelog |
-| Version | 1.2 |
+| Version | 1.3 |
 | Status | Living document, started 22 December 2026 |
 | Owner | [Abdul Hayy Khan](https://abdulhayykhan.dev) |
 | Related documents | [Blueprint](BLUEPRINT.md), [Features](FEATURES.md), [Decisions](DECISIONS.md), [README](../README.md) |
@@ -16,7 +16,8 @@
 4. 22 December 2026, Roman Urdu default with English toggle
 5. 23 December 2026, end-to-end testing fix round
 6. 23 December 2026, live retest fix round
-7. Change log
+7. 23 December 2026, SonarCloud reliability fix
+8. Change log
 
 ## 1. How this changelog works
 
@@ -68,11 +69,18 @@ Analysis scope is now declared in `sonar-project.properties` at the repo root. S
 App text is now Roman Urdu by default, with an English toggle in Settings and on the sign-in and setup screens. The choice is stored on the device, so each phone can differ. Cafe-standard words stay English in both languages: Order, Table, Kitchen, Bill, Menu, Cash, Card, Discount, and Hisaab stays Hisaab. Printed receipts and KOTs are unchanged. Documentation stays English. Recorded as Decisions D-21, closing OD-03.
 
 ## 5. 23 December 2026, end-to-end testing fix round
-6. 23 December 2026, live retest fix round
-7. Change log
+
+## 6. 23 December 2026, live retest fix round
+
+## 7. 23 December 2026, SonarCloud reliability fix
+
+Fixed three SonarCloud bugs from the post-testing analysis. The sheet dialog now handles the Escape key on the dialog element itself, in addition to backdrop click closing. Kitchen card ordering and outbox stable JSON key ordering now sort with an explicit string comparison, preserving the existing order. Tests, typecheck, and build pass.
+
+## 8. Change log
 
 | Version | Date | Change |
 | --- | --- | --- |
 | 1.0 | 22 December 2026 | Changelog started with the Phase 1 build entry |
 | 1.1 | 23 December 2026 | End-to-end testing fix round entry added |
 | 1.2 | 23 December 2026 | Live retest fix round entry added |
+| 1.3 | 23 December 2026 | SonarCloud reliability fix entry added |

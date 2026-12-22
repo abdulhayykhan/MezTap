@@ -12,7 +12,7 @@ function stableJson(value: unknown): string | null {
       if (nested === null || typeof nested !== 'object' || Array.isArray(nested)) return nested
       const record = nested as Record<string, unknown>
       const sorted: Record<string, unknown> = {}
-      for (const key of Object.keys(record).sort()) sorted[key] = record[key]
+      for (const key of Object.keys(record).sort((a, b) => a.localeCompare(b))) sorted[key] = record[key]
       return sorted
     }) ?? 'undefined'
   } catch {

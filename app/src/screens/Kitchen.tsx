@@ -75,7 +75,7 @@ export default function Kitchen() {
             l.kitchenStatus !== 'cancelled' &&
             (station === 'all' || l.station === station),
         )
-        const sentAt = lines.map((l) => l.sentAt ?? '').sort()[0] ?? order.createdAt
+        const sentAt = lines.map((l) => l.sentAt ?? '').sort((a, b) => a.localeCompare(b))[0] ?? order.createdAt
         return { order, round, lines, sentAt }
       })
     })

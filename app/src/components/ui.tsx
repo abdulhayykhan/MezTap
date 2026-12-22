@@ -87,6 +87,9 @@ export function Sheet(props: Readonly<{ title: string; onClose: () => void; chil
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose()
       }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') onClose()
+      }}
       className="fixed inset-0 z-50 m-0 flex h-full max-h-none w-full max-w-none items-end justify-center border-0 bg-deep/50 p-0 text-inherit sm:items-center sm:p-4"
     >
       <div className="max-h-[92svh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-cream p-5 shadow-xl sm:rounded-3xl">
