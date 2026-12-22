@@ -8,7 +8,15 @@ MezTap is a mobile-first POS and restaurant operating system for small cafes and
 
 ## Status
 
-Phase 0: validation and preparation. Blueprint and branding are locked, name clearance checks are recorded in the Brand Guide, the validation kit is ready, and a clickable mobile prototype is built for waiter timing tests and owner demos. Validation with real waiters and owners is not done yet, no app build has started, and no money has been spent on the name. The first segment is small cafes and fast food outlets, with dine-in, takeaway, and delivery, table orders, kitchen KOT and screen, split bills, payments, day closing, and a live owner dashboard in Phase 1. Inventory and recipes, online ordering, loyalty, multi-branch, and tax authority integration follow in later phases.
+Phase 1 product built in [`app/`](app/README.md) on 22 December 2026, not yet pilot tested. The real app is React, TypeScript, Vite, Tailwind, installable PWA, offline-first with IndexedDB and outbox, sync adapter local-only now and Supabase-ready. It covers setup wizard with menu photo extraction interface plus manual and bulk entry with owner confirmation of every row, counter POS, tables, kitchen KDS by station with KOT print, waiter flow, billing and payments including JazzCash, Easypaisa, split, partial, and udhaar, receipt print and WhatsApp share, owner dashboard and Hisaab with day closing, menu management with versioned prices, staff and settings, data export, and clearly labelled demo outlet mode with seed menu for testing and pitch videos.
+
+Validation now runs alongside the build on the real app: owner conversations, waiter timing, owner demo, menu extraction test, and pilot use `app/` and demo outlet mode where suitable. Gates and kill criteria stay in force. No outlet is charged until pilot gates pass and the service is dependable. Name clearance checks are recorded in the Brand Guide, trademark search is pending, and no money has been spent on the name.
+
+The first segment is small cafes and fast food outlets, with dine-in, takeaway, and delivery, table orders, kitchen KOT and screen, split bills, payments, day closing, and a live owner dashboard in Phase 1. Inventory and recipes, online ordering, loyalty, multi-branch, and tax authority integration follow in later phases.
+
+## App
+
+The Phase 1 product is in [`app/`](app/README.md). Run, test, typecheck, and build instructions, environment variables, demo mode explanation, and honest limits are in the app README.
 
 ## Documentation
 
@@ -18,26 +26,27 @@ Proper documentation is a product requirement. Every feature, screen, workflow, 
 | --- | --- |
 | [Blueprint](docs/BLUEPRINT.md) | Locked, 22 December 2026 |
 | [Brand Guide](docs/BRAND.md) | Locked, 22 December 2026, name clearance evidence recorded |
-| [PRD](docs/PRD.md) | Phase 1 scope locked for validation, 22 December 2026 |
+| [PRD](docs/PRD.md) | Phase 1 scope locked, 22 December 2026 |
+| [Architecture](docs/ARCHITECTURE.md) | Phase 1 system design, 22 December 2026 |
 | [Design](docs/DESIGN.md) | Locked for Phase 1 build, 22 December 2026 |
+| [Features](docs/FEATURES.md) | Phase 1 built, not yet pilot tested, 22 December 2026 |
+| [User Guide](docs/USER-GUIDE.md) | Owner, counter, waiter, kitchen, 22 December 2026 |
 | [Decisions](docs/DECISIONS.md) | Living log, started 22 December 2026 |
-| [Roadmap](docs/ROADMAP.md) | Phase 0 in progress, 22 December 2026 |
-| [Validation](docs/VALIDATION.md) | Ready for Phase 0, 22 December 2026 |
-| Architecture | Planned |
-| User Guide | Planned |
-| Features | Planned |
-| Security | Planned |
-| Privacy | Planned |
-| Terms | Planned |
-| Changelog | Planned |
+| [Roadmap](docs/ROADMAP.md) | Phase 1 built, validation alongside, 22 December 2026 |
+| [Validation](docs/VALIDATION.md) | Runs on the real app in `app/`, 22 December 2026 |
+| [Security](docs/SECURITY.md) | Roles, PINs, tenant isolation, audit, backup and export, 22 December 2026 |
+| [Marketing](docs/MARKETING.md) | Positioning, video set, pitch scripts, honesty rules, 22 December 2026 |
+| [Changelog](docs/CHANGELOG.md) | Phase 1 build entry, 22 December 2026 |
+| Privacy | Planned, lawyer review before charging |
+| Terms | Planned, lawyer review before charging |
 | Testing | Planned |
 | Support | Planned |
 
 ## Prototype
 
-A clickable mobile prototype for validation only is at [prototype/index.html](prototype/index.html), with its guide at [prototype/README.md](prototype/README.md). It runs the Orders, Tables, Kitchen, Bill, Menu, Setup demo, and Hisaab screens on seeded demo data in one static file, with no backend and no saving. It exists to run the waiter timing test and owner demos in the Validation plan. It is not the real app, and building it does not mean validation has passed.
+The clickable prototype in `prototype/` is design reference only. It is not the real app, it receives no deployment or testing effort, and validation does not run on it. Waiter timing, owner demo, menu extraction test, and pilot run on the real app in `app/`, using demo outlet mode where suitable. See Decisions D-18 to D-20.
 
-Deployment stays free for now: prototype and free pilot on Vercel Hobby, portable static PWA frontend with Supabase backend, re-evaluated before charging customers. See Decisions D-17.
+Deployment stays free for now: free pilot on Vercel Hobby, portable static PWA frontend with Supabase backend, re-evaluated before charging customers. See Decisions D-17.
 
 ## Author
 

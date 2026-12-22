@@ -2,16 +2,16 @@
 
 **Tagline:** Table se kitchen tak, aik tap mein.
 
-**One line:** This plan tests, before serious building, whether small cafes and fast food outlets in Karachi have the problems MezTap is built for, whether menu photo extraction and the 3-tap order work in real conditions, and whether owners will pay Rs 999 per month.
+**One line:** This plan tests, alongside the Phase 1 build, whether small cafes and fast food outlets in Karachi have the problems MezTap is built for, whether menu photo extraction and the 3-tap order work in real conditions, and whether owners will pay Rs 999 per month.
 
 | Field | Value |
 | --- | --- |
 | Document | Validation Plan |
-| Version | 1.0 |
-| Status | Ready for Phase 0 |
+| Version | 1.1 |
+| Status | Phase 1 app built 22 December 2026, validation runs alongside on the real app in `app/`, not yet pilot tested |
 | Date | 22 December 2026 |
 | Owner | [Abdul Hayy Khan](https://abdulhayykhan.dev) |
-| Related documents | [Blueprint](BLUEPRINT.md), [Brand Guide](BRAND.md), [PRD](PRD.md), [Roadmap](ROADMAP.md), [README](../README.md) |
+| Related documents | [Blueprint](BLUEPRINT.md), [Brand Guide](BRAND.md), [PRD](PRD.md), [Roadmap](ROADMAP.md), [Features](FEATURES.md), [Marketing](MARKETING.md), [README](../README.md) |
 
 ## Contents
 
@@ -28,14 +28,14 @@
 
 ## 1. Purpose and principles
 
-The Blueprint, section 15, is the source of truth for this plan. Build nothing large before talking to owners. Each test in this document checks one assumption that could kill the idea, and each test has a pass rule written before the test is run, so the result cannot be explained away afterwards.
+The Blueprint, section 15, is the source of truth for this plan. Direction changed on 22 December 2026: the final Phase 1 product was built in `app/` and validation runs alongside it on the real app, see Decisions D-18 and D-20. The evidence requirement did not change. Each test in this document checks one assumption that could kill the idea, and each test has a pass rule written before the test is run, so the result cannot be explained away afterwards.
 
 Principles for every test:
 
 - **Real outlets, real rush, real menus.** No test result counts if it was produced on a clean sample, a quiet hour only, or a friendly outlet that would say yes to anything.
 - **Record exact words and exact numbers.** Owner quotes are written down as spoken. Timings, counts, and accuracy figures come from a stopwatch or a count, never from memory.
-- **Do not pitch.** The interview learns. The prototype test observes. Selling starts only at the pilot and first paying outlet stage in the Blueprint, section 15.
-- **Preparation only until fieldwork is approved.** This document prepares the scripts, protocols, and templates. No owner is contacted under this version of the plan.
+- **Do not pitch.** The interview learns. The waiter timing test observes. Selling starts only at the pilot and first paying outlet stage in the Blueprint, section 15.
+- **Preparation only until fieldwork is approved.** This document prepares the scripts, protocols, and templates. No owner is contacted under this version of the plan. Testing surfaces are the real app in `app/` and demo outlet mode where suitable. The prototype is design reference only and receives no deployment or testing effort.
 - **Honest limits.** A failed gate is a result, not an embarrassment. It is recorded in section 7 and acted on under section 8.
 
 ### 1.1 Fixed targets from the Blueprint
@@ -59,11 +59,11 @@ These numbers are fixed before building, Blueprint section 3. Every protocol bel
 | --- | --- | --- | --- | --- |
 | 1 | Owner interviews | 10 owners | Is the pain real, frequent, and costly, and will owners pay monthly? | 3 |
 | 2 | Menu-card extraction test | 10 real menu cards | Is extraction at least 90 percent correct before owner confirmation? | 4 |
-| 3 | Waiter prototype timing test | Waiters in real outlets, quiet hour first | Can a waiter send a dine-in order in under 30 seconds? | 5 |
+| 3 | Waiter timing test on the real app | Waiters in real outlets, quiet hour first | Can a waiter send a dine-in order in under 30 seconds? | 5 |
 | 4 | Pilot | 3 outlets, free during pilot | Do the section 3 numbers hold in a real rush, and does the owner open the dashboard unprompted? | 6 |
 | 5 | First paying outlets | 10 outlets | Does the live 10-minute setup demo convert to Rs 999 per month? | Blueprint section 15 |
 
-Steps run in order. Step 2 and step 3 can run in parallel after step 1 confirms the pain. The pilot starts only after steps 1 to 3 pass or have a recorded, accepted reason to proceed.
+Steps run alongside the built Phase 1 app. Step 2 and step 3 can run in parallel. Owner demo, menu extraction test, waiter timing, and pilot all run on the real app in `app/`, using demo outlet mode where suitable, and a real outlet menu with permission where the protocol requires it. The pilot starts only after steps 1 to 3 pass or have a recorded, accepted reason to proceed.
 
 ## 3. Owner interviews: 10 owners
 
@@ -272,7 +272,7 @@ The interview gate is defined in section 8. Do not average away a kill signal.
 
 ### 4.1 Purpose
 
-Test the headline setup promise, Blueprint sections 4 and 15: a photo of a real menu card returns categories, items, and prices accurately enough that the owner only confirms. Target: at least 90 percent of items and prices correct before owner confirmation.
+Test the headline setup promise, Blueprint sections 4 and 15: a photo of a real menu card returns categories, items, and prices accurately enough that the owner only confirms. Target: at least 90 percent of items and prices correct before owner confirmation. The test runs through the real setup wizard in `app/`: menu photo extraction interface where an endpoint is configured, with owner confirmation of every row as the product flow. Manual and bulk entry results are recorded separately and never reported as extraction accuracy. Demo outlet mode may be used to rehearse the flow, never as extraction evidence.
 
 ### 4.2 Sample: 10 real menu cards
 
@@ -371,7 +371,7 @@ Log every error with card number, item, and mode. Count modes across all 10 card
 | Duplicate rows | Same item returned twice from a repeated header or footer |
 | Invented items | Plausible cafe items returned that are not on the card |
 
-## 5. Waiter prototype timing test
+## 5. Waiter timing test on the real app
 
 ### 5.1 Purpose
 
@@ -379,8 +379,8 @@ Test the 3-tap order promise, Blueprint sections 3, 5, and 7.5: table, item, sen
 
 ### 5.2 Setup
 
-- Clickable mobile prototype of the waiter flow only: table list, open table, item tiles with categories, modifier chips, send to kitchen, request bill. No other screens are tested here.
-- Prototype menu uses a real outlet menu from section 4, with real item names and prices, favourites first, so tile finding is realistic.
+- Real Phase 1 app in `app/`, waiter role: table list, open table, item tiles with categories, modifier chips, send to kitchen, request bill. Use demo outlet mode for practice runs. Timed runs use a real outlet menu entered in the app with owner permission, or demo outlet mode where a real menu is not yet available, with the surface recorded plainly. The prototype is design reference only and is not tested.
+- App menu uses a real outlet menu from section 4 where available, with real item names and prices, favourites first, so tile finding is realistic. Demo seed menu runs are labelled demo and do not count as real-menu evidence.
 - Test on a mid-range Android phone, one hand, standing, at normal counter or table-side distance. Seated desk testing does not count.
 - Run in a quiet hour in a real outlet where possible, with the owner's permission. If no outlet is available yet, run with working waiters outside service and record that limit plainly.
 - One short demonstration, under 2 minutes, then no help during timed runs. Help given during a run is recorded and the run is marked assisted.
@@ -395,7 +395,7 @@ Each waiter performs the same scripted order, read aloud once before the run:
 | B. Round 2 on the same table | Reopen table T5. Add 1 chai and 1 dessert item. Send to kitchen | Second send confirmation is visible |
 | C. Request bill | On table T5, request the bill for the counter | Bill requested state is visible on the table |
 
-Item names in the script are replaced with exact items from the prototype menu before testing, and the script is then fixed for every waiter. Changing the script mid-test invalidates comparison.
+Item names in the script are replaced with exact items from the app menu before testing, and the script is then fixed for every waiter. Changing the script mid-test invalidates comparison.
 
 ### 5.4 Timing method
 
@@ -433,7 +433,7 @@ Training time is noted during this test, demonstration plus first successful una
 
 ### 6.1 Purpose and selection
 
-Run MezTap in 3 real outlets and measure the Blueprint section 3 numbers in a real rush, plus owner dashboard use unprompted and willingness to pay Rs 999 per month when the free pilot ends.
+Run the real Phase 1 app in `app/` in 3 real outlets and measure the Blueprint section 3 numbers in a real rush, plus owner dashboard use unprompted and willingness to pay Rs 999 per month when the free pilot ends.
 
 Pick 3 outlets from the interview sample where possible: 5 to 20 tables, owner not always at the counter, staff with Android phones, and a named pain from section 3. At least 1 outlet should currently pay for a system and at least 1 should be on paper today, so both switching paths are tested. Name 5 candidates and pilot the first 3 who agree, as the Blueprint, section 17, requires candidate naming before the pilot.
 
@@ -524,7 +524,7 @@ Use the scoring sheet in section 4.5 as the results table. Add the summary block
 | Top 3 failure modes by count | |
 | Gate result | Pass / conditional / fail |
 
-### 7.3 Timing results, waiter prototype
+### 7.3 Timing results, waiter timing on the real app
 
 | Waiter | Outlet | Run | Task A seconds | Task B seconds | Task C seconds | Errors | Assisted | Exact words when stuck |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -587,7 +587,7 @@ A kill criterion triggers a redesign decision, not silent continuation. Redesign
 
 ## 9. Ethics, privacy, and data handling
 
-- No owner, waiter, or outlet is contacted under this version of the plan. Fieldwork starts only when Phase 0 is approved and scheduled, after finals, as the Blueprint, section 15, requires.
+- No owner, waiter, or outlet is contacted under this version of the plan. Fieldwork starts only when it is approved and scheduled. The built app and demo outlet mode do not by themselves authorise outreach.
 - Consent for recording and menu photos follows section 3.5. Refusal changes nothing about how the owner is treated.
 - Interview notes, recordings, menu photos, and pilot sales figures are private working material. They are stored with the project records, never published with outlet names, and never used in sales material without separate permission.
 - Competitor names and prices named by owners are recorded as owner-reported, with date. They are not published as verified competitor pricing without a fresh check.
@@ -602,4 +602,5 @@ MezTap, table se kitchen tak, aik tap mein.
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 1.1 | 22 December 2026 | Validation moved onto the real Phase 1 app in `app/`: waiter timing, owner demo, menu extraction test, and pilot use the real app with demo outlet mode where suitable. Prototype is design reference only, no deployment or testing effort on it. Gates and kill criteria unchanged |
 | 1.0 | 22 December 2026 | First validation plan: 10-owner interview script with Roman Urdu spoken variants, menu-card extraction test with 90 percent target definition, waiter prototype timing test under 30 seconds, 3-outlet pilot metrics tied to Blueprint targets, results templates, gates and kill criteria from Blueprint section 15 |

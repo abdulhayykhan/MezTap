@@ -1,0 +1,68 @@
+@import "tailwindcss";
+
+@theme {
+  --color-deep: #073f30;
+  --color-mez: #0b6b4f;
+  --color-amber-brand: #f2a81d;
+  --color-cream: #fff7ea;
+  --color-ink: #12211b;
+  --color-muted-brand: #5c6b64;
+  --color-chili: #d64524;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
+}
+
+html {
+  font-family: var(--font-sans);
+  color: #12211b;
+  background: #fff7ea;
+}
+
+body {
+  margin: 0;
+  min-height: 100svh;
+  background: #fff7ea;
+}
+
+.money {
+  font-variant-numeric: tabular-nums;
+}
+
+button {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+input, select, textarea {
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid #f2a81d;
+  outline-offset: 2px;
+}
+
+.print-area {
+  display: none;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .print-area, .print-area * {
+    visibility: visible;
+  }
+  .print-area {
+    display: block;
+    position: absolute;
+    inset: 0 auto auto 0;
+    font-family: ui-monospace, monospace;
+    font-size: 12px;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    color: #000;
+  }
+  .print-58 { width: 58mm; }
+  .print-80 { width: 80mm; }
+}

@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Document | Decision Log |
-| Version | 1.1 |
+| Version | 1.2 |
 | Status | Living document, started 22 December 2026 |
 | Owner | [Abdul Hayy Khan](https://abdulhayykhan.dev) |
 | Related documents | [Blueprint](BLUEPRINT.md), [Brand Guide](BRAND.md), [PRD](PRD.md), [Roadmap](ROADMAP.md), [Validation](VALIDATION.md), [README](../README.md) |
@@ -153,15 +153,39 @@ Rules:
 - Alternatives rejected: Paying for hosting before validation. Building on host-specific features that would make leaving expensive. Treating a free personal tier as dependable commercial infrastructure.
 - Follow-up: Record the host decision again before the first paying outlet, with current plan terms and prices verified at that time. Domain purchase stays deferred under OD-01.
 
+### D-18: Build the final Phase 1 product now, validation alongside
+
+- Date: 22 December 2026
+- Decision: [Abdul Hayy Khan](https://abdulhayykhan.dev) directed MezTap straight to the final Phase 1 product build in `app/` on 22 December 2026. Validation runs alongside the build on the real app, using demo outlet mode where suitable. Owner conversations, waiter timing, owner demo, menu extraction test, and pilot gates and kill criteria stay in force.
+- Reason: The product itself is the strongest demo and test surface. Setup from the outlet own menu, a rush order, billing, and hisaab can be shown and timed on the real screens instead of a throwaway surface. Building now also produces real captures for pitch videos under D-19.
+- Relation to earlier decisions: This reverses the sequencing in D-12, validation before building, and the no app build part of D-16. It does not reverse the evidence requirement. No charging, scaling, or public launch claim follows from the build alone. Pilot gates in the Roadmap and Validation plan still decide whether MezTap proceeds to paying outlets.
+- Alternatives rejected: Waiting for all validation steps before any build. Building a larger scope than Phase 1. Treating a built app as validated demand.
+
+### D-19: Pitch and marketing through product videos
+
+- Date: 22 December 2026
+- Decision: Pitch and marketing run through product videos made from real screen recordings of the real app, after the app build is verified, using demo outlet mode captures where suitable. The set is a 30 to 45 second vertical reel, a 60 to 90 second owner pitch video, a setup timelapse, an offline billing demo, and a day closing and hisaab demo. Scripts, shot lists, captions, WhatsApp templates, walk-in demo script, and honesty rules are in [Marketing](MARKETING.md).
+- Reason: Cafe owners judge speed by seeing it. A real table to kitchen tap, a real setup confirmation list, and a real hisaab summary carry more trust than feature claims. WhatsApp is where owners already talk, so the owner pitch video is built to travel there.
+- Honesty rules: Real recordings only, demo data labelled, no fake customers, no unbuilt feature claims, no competitor bashing by name. Tagline: Table se kitchen tak, aik tap mein. Pricing line Roz aik chai ki qeemat mein poora system only while Counter stays Rs 999 per month.
+- Alternatives rejected: Stock footage or mockups presented as the product. Feature-list advertising before pilot evidence. Competitor comparison by name.
+
+### D-20: Testing on the final MVP itself, prototype is design reference only
+
+- Date: 22 December 2026
+- Decision: All testing runs on the final Phase 1 MVP in `app/`. Waiter timing tasks, owner demo, menu extraction test, and pilot use the real app, with demo outlet mode where suitable. The clickable prototype in `prototype/` is design reference only. No deployment or testing effort goes to the prototype.
+- Reason: Timing a prototype proves the prototype. Timing the real app proves the product owners and staff will actually use, including offline behaviour, billing, kitchen flow, and day closing. One test surface also keeps documentation, screenshots, and marketing captures honest and current.
+- Alternatives rejected: Maintaining the prototype as a parallel test or demo surface. Reporting prototype timings as product evidence.
+
+
 ## 3. Open decisions
 
 | ID | Decision needed | Needed before | Notes |
 | --- | --- | --- | --- |
 | OD-01 | Buy a domain, and which one | Deferred by the owner on 22 December 2026 until after finals and year-end payments, January 2027 | meztap.com, getmeztap.com, and meztap.pk showed no registration record on 22 December 2026. Confirm registrar price and premium status at checkout before buying. No purchase without explicit approval |
 | OD-02 | Repository visibility | Scaling or charging | Public for portfolio with a proprietary licence, or private while unlaunched. Lawyer review before charging |
-| OD-03 | Roman Urdu in-app label toggle | Phase 1 build | Project copy is English by default. Needs an explicit yes |
+| OD-03 | Roman Urdu in-app label toggle | Before adding the toggle | Project copy is English by default. Needs an explicit yes |
 | OD-04 | Pilot outlets | Pilot | 5 candidate cafes or fast food outlets with warm introductions |
-| OD-05 | Printer priority | Phase 1 build | Bluetooth thermal first or LAN first, from pilot outlet hardware |
+| OD-05 | Printer priority | Pilot hardening | Bluetooth thermal first or LAN first, from pilot outlet hardware |
 | OD-06 | Final pricing | First paying outlet | Rs 999 Counter is a hypothesis until 10 owners react |
 | OD-07 | Trademark filing | Public launch | Proper Pakistan trademark search and filing route, with legal advice |
 | OD-08 | Social handles | Public launch | Claim handles only after name checks pass |
@@ -172,4 +196,5 @@ Rules:
 | --- | --- | --- |
 | 1.0 | 22 December 2026 | Decision log seeded with D-01 to D-16 and open decisions OD-01 to OD-08 |
 | 1.1 | 22 December 2026 | D-17 added: free deployment on Vercel Hobby for prototype and free pilot, portable static PWA with Supabase backend, re-evaluate Vercel Pro versus Cloudflare Pages before charging |
+| 1.2 | 22 December 2026 | D-18 to D-20 added: final Phase 1 product build now with validation alongside, pitch and marketing through product videos, testing on the final MVP itself with prototype as design reference only |
 
