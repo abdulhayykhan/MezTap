@@ -4,7 +4,7 @@
 | --- | --- |
 | Document | Supabase Backend Guide |
 | Version | 1.0 |
-| Status | Schema as code only, not applied, 22 December 2026 |
+| Status | Project connected through Vercel, schema not yet applied, 22 December 2026 |
 | Owner | [Abdul Hayy Khan](https://abdulhayykhan.dev) |
 | Related documents | [Blueprint](../docs/BLUEPRINT.md), [PRD](../docs/PRD.md), [Architecture](../docs/ARCHITECTURE.md), [Security](../docs/SECURITY.md), [Decisions](../docs/DECISIONS.md), [README](../README.md) |
 
@@ -21,7 +21,7 @@
 
 ## 1. Current status
 
-No Supabase project has been created for MezTap yet. Nothing in this folder has been applied to any database, and no outlet, user, or seed data exists on any server. Creating a Supabase project is the owner's decision, taken when the pilot needs shared, synced data. Until then the app runs in local-only mode and demo outlet mode, described in [Architecture](../docs/ARCHITECTURE.md).
+A Supabase project was connected to the Vercel project through the Vercel integration on 22 December 2026, and the integration environment variables are present in Vercel. Nothing in this folder has been applied to that database yet, and no outlet, user, or seed data exists on the server. Until the schema is applied and `VITE_OUTLET_ID` is set, the app runs in local-only mode and demo outlet mode, described in [Architecture](../docs/ARCHITECTURE.md).
 
 This folder is the backend as code, ready for that decision. It costs nothing, touches no account, and can be reviewed line by line before it ever runs.
 
@@ -103,6 +103,8 @@ There is no seed file, on purpose. A real outlet's menu, tables, and staff come 
 - Every seeded row carries the correct `outlet_id`. A row inserted with the service role bypasses RLS, so a wrong `outlet_id` in a manual seed is exactly the leak RLS exists to prevent.
 
 ## 6. Checking tenant isolation after applying
+
+After applying, verify table-level grants for the `authenticated` role before assuming the app can read and write. The migration relies on Supabase default privileges for tables created in `public` and grants only the three RLS helper functions explicitly. The migration is not idempotent, so do not re-run it expecting a clean second pass.
 
 Before real data, prove isolation with two test outlets and two test users, each a member of only one outlet:
 

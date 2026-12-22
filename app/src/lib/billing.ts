@@ -1,18 +1,36 @@
 import type { Discount, Order, OrderLine, Payment } from '../types'
 import { bpsOf } from './money'
 
+/**
+ * Line total in paisa. Modifier deltas can reduce the price, but the
+ * effective unit price floors at zero, so a line total is never negative.
+ */
 export function lineTotalPaisa(line: OrderLine): number {
-  const modifiers = line.modifiers.reduce((sum, m) => sum + m.priceDeltaPaisa, 0)
-  return (line.unitPricePaisa + modifiers) * line.qty
+  const modifiers = line.modifiers.reduce(
+    (sum, m) => sum + (Number.isFinite(m.priceDeltaPaisa) ? m.priceDeltaPaisa : 0),
+    0,
+  )
+  const unit = Number.isFinite(line.unitPricePaisa) ? line.unitPricePaisa : 0
+  const qty = Number.isFinite(line.qty) ? Math.max(0, line.qty) : 0
+  return Math.max(0, unit + modifiers) * qty
 }
 
 export function subtotalPaisa(lines: OrderLine[]): number {
   return lines.filter((l) => l.kitchenStatus !== 'cancelled').reduce((sum, l) => sum + lineTotalPaisa(l), 0)
 }
 
+/**
+ * Discount in paisa, always between zero and the subtotal.
+ * Percent discounts clamp to 0 to 100 percent. Amount discounts clamp
+ * to 0 to the subtotal. Non-finite values count as no discount.
+ */
 export function discountPaisa(subtotal: number, discount: Discount | null): number {
-  if (!discount) return 0
-  if (discount.type === 'percent') return Math.min(subtotal, bpsOf(subtotal, Math.round(discount.value * 100)))
+  if (!discount || !Number.isFinite(subtotal) || subtotal <= 0) return 0
+  if (!Number.isFinite(discount.value)) return 0
+  if (discount.type === 'percent') {
+    const percent = Math.min(100, Math.max(0, discount.value))
+    return Math.min(subtotal, bpsOf(subtotal, Math.round(percent * 100)))
+  }
   return Math.min(subtotal, Math.max(0, Math.round(discount.value)))
 }
 
@@ -46,11 +64,16 @@ export function calculateBill(input: {
   }
 }
 
-/** True when a percent discount is above the counter limit and needs a manager PIN. */
+/**
+ * True when a discount is above the counter limit and needs a manager PIN.
+ * Exactly at the limit does not need a PIN. Semantics unchanged: the
+ * clamped discount amount is compared against the limit share of subtotal.
+ */
 export function discountNeedsManagerPin(discount: Discount | null, subtotal: number, limitBps: number): boolean {
-  if (!discount || subtotal <= 0) return false
+  if (!discount || !Number.isFinite(subtotal) || subtotal <= 0) return false
+  const limit = Number.isFinite(limitBps) ? Math.max(0, limitBps) : 0
   const amount = discountPaisa(subtotal, discount)
-  return amount * 10000 > subtotal * limitBps
+  return amount * 10000 > subtotal * limit
 }
 
 export function paidPaisa(payments: Payment[], orderId: string): number {
@@ -61,12 +84,18 @@ export function balancePaisa(totalPaisa: number, payments: Payment[], orderId: s
   return totalPaisa - paidPaisa(payments, orderId)
 }
 
-/** Equal split shares that always sum back to the total. */
+/**
+ * Equal split shares that always sum back to the total, including a
+ * negative total (shares stay negative or zero and still sum exactly).
+ * A non-finite total splits as zero. People below 1 counts as one share.
+ */
 export function splitEqually(totalPaisa: number, people: number): number[] {
-  if (people <= 1) return [totalPaisa]
-  const base = Math.floor(totalPaisa / people)
-  const remainder = totalPaisa - base * people
-  return Array.from({ length: people }, (_, i) => base + (i < remainder ? 1 : 0))
+  const total = Number.isFinite(totalPaisa) ? Math.round(totalPaisa) : 0
+  const count = Number.isFinite(people) ? Math.floor(people) : 1
+  if (count <= 1) return [total]
+  const base = Math.floor(total / count)
+  const remainder = total - base * count
+  return Array.from({ length: count }, (_, i) => base + (i < remainder ? 1 : 0))
 }
 
 export function orderLabel(order: Order, tableName?: string): string {

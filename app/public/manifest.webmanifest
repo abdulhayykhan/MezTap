@@ -4,6 +4,13 @@
   "display": "standalone",
   "icons": [
     {
+      "purpose": "any",
+      "sizes": "any",
+      "src": "/icons/icon.svg",
+      "type": "image/svg+xml"
+    },
+    {
+      "purpose": "maskable",
       "sizes": "any",
       "src": "/icons/icon.svg",
       "type": "image/svg+xml"

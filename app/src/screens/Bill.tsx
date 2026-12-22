@@ -3,7 +3,7 @@ import { useStore } from '../store/state'
 import type { Order, Outlet, Payment, PaymentMethod } from '../types'
 import { Chip, EmptyState, Field, GhostButton, ManagerPinSheet, PrimaryButton, Sheet, inputClass } from '../components/ui'
 import { formatRs, rupeesToPaisa } from '../lib/money'
-import { balancePaisa, calculateBill, lineTotalPaisa, orderLabel, paidPaisa, splitEqually } from '../lib/billing'
+import { balancePaisa, calculateBill, discountNeedsManagerPin, lineTotalPaisa, orderLabel, paidPaisa, splitEqually, subtotalPaisa } from '../lib/billing'
 import { blendedTaxBps } from '../lib/tax'
 import { newId, nowIso } from '../lib/ids'
 import { browserPrint, printViaBluetooth, whatsappReceiptLink } from '../services/printing'
@@ -27,25 +27,38 @@ function methodLabel(t: Translate, method: PaymentMethod): string {
 type BillTotals = ReturnType<typeof calculateBill>
 type StoreState = ReturnType<typeof useStore>['state']
 
-export function receiptLines(state: StoreState, order: Order, totals: BillTotals): string[] {
+export function receiptLines(state: StoreState, order: Order, totals: BillTotals, taxBps?: number): string[] {
   const tableName = state.tables.find((t) => t.id === order.tableId)?.name
+  const shown = order.billedTotals ?? { ...totals, taxBps: taxBps ?? 0, serviceChargeBps: state.outlet.serviceChargeBps }
+  const billedDate = order.billedAt ? new Date(order.billedAt) : new Date()
   const lines = [
     state.outlet.name || 'MezTap',
     state.outlet.city,
     `Bill ${order.number}  ${orderLabel(order, tableName)}`,
-    new Date().toLocaleString('en-PK'),
-    '--------------------------------',
+    billedDate.toLocaleString('en-PK'),
   ]
+  if (order.customerName) lines.push(`Customer: ${order.customerName}`)
+  if (order.customerPhone) lines.push(`Phone: ${order.customerPhone}`)
+  lines.push('--------------------------------')
   for (const line of order.lines) {
     if (line.kitchenStatus === 'cancelled') continue
     const variant = line.variantName ? ` (${line.variantName})` : ''
     lines.push(`${line.qty} x ${line.name}${variant}  ${formatRs(lineTotalPaisa(line))}`)
+    for (const modifier of line.modifiers) {
+      lines.push(modifier.priceDeltaPaisa ? `   + ${modifier.name}  ${formatRs(modifier.priceDeltaPaisa * line.qty)}` : `   + ${modifier.name}`)
+    }
+    if (line.note) lines.push(`   Note: ${line.note}`)
   }
-  lines.push('--------------------------------', `Subtotal  ${formatRs(totals.subtotalPaisa)}`)
-  if (totals.discountPaisa) lines.push(`Discount  -${formatRs(totals.discountPaisa)}`)
-  if (totals.serviceChargePaisa) lines.push(`Service charge  ${formatRs(totals.serviceChargePaisa)}`)
-  if (totals.taxPaisa) lines.push(`Tax  ${formatRs(totals.taxPaisa)}`)
-  lines.push(`Total  ${formatRs(totals.totalPaisa)}`, '--------------------------------', 'Thank you', 'Bill by MezTap')
+  lines.push('--------------------------------', `Subtotal  ${formatRs(shown.subtotalPaisa)}`)
+  if (shown.discountPaisa) lines.push(`Discount  -${formatRs(shown.discountPaisa)}`)
+  if (shown.serviceChargePaisa) lines.push(`Service charge  ${formatRs(shown.serviceChargePaisa)}`)
+  if (shown.taxPaisa || shown.taxBps) lines.push(`Tax (${shown.taxBps / 100} percent)  ${formatRs(shown.taxPaisa)}`)
+  lines.push(`Total  ${formatRs(shown.totalPaisa)}`)
+  const payments = state.payments.filter((pay) => pay.orderId === order.id)
+  const paid = payments.reduce((sum, pay) => sum + pay.amountPaisa, 0)
+  for (const pay of payments) lines.push(`Paid by ${pay.method}  ${formatRs(pay.amountPaisa)}`)
+  if (payments.length) lines.push(`Paid  ${formatRs(paid)}`, `Balance  ${formatRs(Math.max(0, shown.totalPaisa - paid))}`)
+  lines.push('--------------------------------', 'Thank you', 'Bill by MezTap')
   return lines
 }
 
@@ -62,7 +75,7 @@ function changePaisa(tendered: string, amount: string, balance: number): number 
 }
 
 function paymentButtonLabel(amount: string, balance: number, method: PaymentMethod, t: Translate): string {
-  if (balance <= 0) return t('Bill is paid', 'Bill ho gaya')
+  if (balance <= 0) return t('Close bill, nothing to pay', 'Bill band karo, kuch dena nahi')
   const duePaisa = amount ? rupeesToPaisa(Number(amount) || 0) : balance
   if (method === 'udhaar') return t(`Record udhaar, ${formatRs(duePaisa)}`, `Udhaar likho, ${formatRs(duePaisa)}`)
   return t(`Take payment, ${formatRs(duePaisa)}`, `Payment lo, ${formatRs(duePaisa)}`)
@@ -143,6 +156,7 @@ function BillSummary({
   onPrint,
   onSplitByItem,
   onVoid,
+  readOnly,
 }: Readonly<{
   order: Order
   tableName?: string
@@ -152,7 +166,8 @@ function BillSummary({
   paid: number
   balance: number
   orderPayments: Payment[]
-  whatsappHref: string
+  whatsappHref: string | null
+  readOnly: boolean
   onPrint: () => void
   onSplitByItem: () => void
   onVoid: () => void
@@ -164,27 +179,38 @@ function BillSummary({
         {t(`Bill ${order.number}, ${orderLabel(order, tableName)}`, `Bill ${order.number}, ${orderLabel(order, tableName)}`)}
       </h2>
       <ul className="mt-4 space-y-2">
-        {order.lines.map((line) => (
+        {order.lines.filter((line) => line.kitchenStatus !== 'cancelled').map((line) => (
           <li key={line.id} className="flex justify-between gap-2 text-base">
-            <span>{line.qty} x {line.name}{line.variantName ? `, ${line.variantName}` : ''}</span>
+            <span>
+              {line.qty} x {line.name}{line.variantName ? `, ${line.variantName}` : ''}
+              {line.modifiers.length ? <span className="block text-xs text-muted-brand">{line.modifiers.map((m) => m.name).join(', ')}</span> : null}
+            </span>
             <span className="money font-semibold">{formatRs(lineTotalPaisa(line))}</span>
           </li>
         ))}
       </ul>
       <TotalsBlock totals={totals} taxBps={taxBps} taxEnabled={taxEnabled} paid={paid} balance={balance} />
       <PaymentsList payments={orderPayments} />
+      {order.status === 'paid' ? <p className="mt-3 rounded-xl bg-mez/10 p-3 text-sm font-bold text-mez">{t('This bill is paid and closed.', 'Yeh Bill ada ho chuka hai aur band hai.')}</p> : null}
+      {order.status === 'void' ? <p className="mt-3 rounded-xl bg-chili/10 p-3 text-sm font-bold text-chili">{t('This bill is void.', 'Yeh Bill void hai.')} {order.voidReason}</p> : null}
       <div className="mt-4 grid grid-cols-2 gap-2">
         <GhostButton onClick={onPrint}>{t('Print receipt', 'Receipt print karo')}</GhostButton>
-        <a
-          className="flex min-h-12 items-center justify-center rounded-2xl border border-deep/15 bg-white px-4 text-sm font-semibold"
-          href={whatsappHref}
-          target="_blank"
-          rel="noreferrer"
-        >
-          {t('WhatsApp receipt', 'WhatsApp par receipt bhejo')}
-        </a>
-        <GhostButton onClick={onSplitByItem}>{t('Split by item', 'Item ke hisaab se alag karo')}</GhostButton>
-        <GhostButton onClick={onVoid}>{t('Void bill', 'Bill void karo')}</GhostButton>
+        {whatsappHref ? (
+          <a
+            className="flex min-h-12 items-center justify-center rounded-2xl border border-deep/15 bg-white px-4 text-sm font-semibold"
+            href={whatsappHref}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {t('WhatsApp receipt', 'WhatsApp par receipt bhejo')}
+          </a>
+        ) : (
+          <p className="flex min-h-12 items-center rounded-2xl bg-cream px-4 text-xs font-semibold text-muted-brand">
+            {t('WhatsApp receipt needs the customer phone number on the order.', 'WhatsApp receipt ke liye Order par customer ka Phone number chahiye.')}
+          </p>
+        )}
+        {!readOnly ? <GhostButton onClick={onSplitByItem}>{t('Split by item', 'Item ke hisaab se alag karo')}</GhostButton> : null}
+        {!readOnly ? <GhostButton onClick={onVoid}>{t('Void bill', 'Bill void karo')}</GhostButton> : null}
       </div>
     </section>
   )
@@ -256,7 +282,7 @@ function PaymentPanel({
       </div>
       <div className="mt-4 grid gap-3">
         <Field label={t('Amount in Rs', 'Raqam Rs mein')} hint={t('Leave empty to pay the full balance. Write less for part payment.', 'Khali chhoro to pura Baaki ada ho jayega. Kam likho to kuch hissa ada hoga.')}>
-          <input className={inputClass} inputMode="decimal" value={amount} onChange={(e) => onAmountChange(e.target.value)} placeholder={String(Math.max(0, Math.round(balance / 100)))} />
+          <input className={inputClass} inputMode="decimal" value={amount} onChange={(e) => onAmountChange(e.target.value)} placeholder={String(Math.max(0, balance / 100))} />
         </Field>
         {method === 'cash' ? (
           <Field label={t('Cash given in Rs', 'Diye gaye Cash Rs mein')}>
@@ -270,11 +296,11 @@ function PaymentPanel({
         ) : null}
         {tendered && change >= 0 ? <p className="text-base font-bold text-mez">{t('Change back:', 'Baaki paisay wapas karo:')} <span className="money">{formatRs(change)}</span></p> : null}
       </div>
-      <PrimaryButton className="mt-4 w-full" disabled={balance <= 0} onClick={onAddPayment}>
+      <PrimaryButton className="mt-4 w-full" onClick={onAddPayment}>
         {paymentButtonLabel(amount, balance, method, t)}
       </PrimaryButton>
       {message ? <p className="mt-3 rounded-xl bg-mez/10 p-3 text-sm font-semibold text-mez">{message}</p> : null}
-      <SplitEquallyControls people={people} onPeopleChange={onPeopleChange} shares={shares} />
+      {balance > 0 ? <SplitEquallyControls people={people} onPeopleChange={onPeopleChange} shares={shares} /> : null}
     </section>
   )
 }
@@ -297,7 +323,7 @@ function SplitByItemSheet({
     <Sheet title={t('Split by item', 'Item ke hisaab se alag karo')} onClose={onClose}>
       <p className="mb-3 text-sm text-muted-brand">{t('Tick the items for the separate bill.', 'Alag Bill ke liye items par nishan lagao.')}</p>
       <div className="space-y-2">
-        {order.lines.map((line) => (
+        {order.lines.filter((line) => line.kitchenStatus !== 'cancelled').map((line) => (
           <label key={line.id} className="flex min-h-12 items-center gap-3 rounded-2xl bg-white px-3 font-semibold">
             <input
               type="checkbox"
@@ -345,8 +371,10 @@ function VoidSheet({
 
 export default function Bill({ nav, orderId }: Readonly<{ nav: Nav; orderId?: string }>) {
   const { t } = useLang()
-  const { state, staff, update, audit } = useStore()
-  const [method, setMethod] = useState<PaymentMethod>('cash')
+  const { state, staff, update } = useStore()
+  const [method, setMethod] = useState<PaymentMethod>(state.outlet.paymentMethods[0] ?? 'cash')
+  const [discountPinOpen, setDiscountPinOpen] = useState(false)
+  const [discountApproved, setDiscountApproved] = useState(false)
   const [amount, setAmount] = useState('')
   const [tendered, setTendered] = useState('')
   const [customerName, setCustomerName] = useState('')
@@ -361,32 +389,143 @@ export default function Bill({ nav, orderId }: Readonly<{ nav: Nav; orderId?: st
   const order = state.orders.find((o) => o.id === orderId)
   const orderPayments = useMemo(() => (order ? state.payments.filter((p) => p.orderId === order.id) : []), [state.payments, order])
 
+  if (staff && staff.role !== 'owner' && staff.role !== 'manager' && staff.role !== 'counter') {
+    return (
+      <div className="mx-auto max-w-3xl px-4 pt-6">
+        <EmptyState
+          title={t('Counter makes the bill', 'Bill counter banata hai')}
+          text={t('Waiter and kitchen cannot take payment, void, or discount. Request the bill from Tables and counter will make it.', 'Waiter aur Kitchen payment, void ya Discount nahi kar sakte. Table se Bill mango, counter Bill banayega.')}
+          action={<GhostButton onClick={() => nav.go('tables')}>{t('Go to Tables', 'Table par jao')}</GhostButton>}
+        />
+      </div>
+    )
+  }
+
   if (!order) {
-    const open = state.orders.filter((o) => o.status === 'open' || o.status === 'billed' || o.status === 'held')
+    const open = state.orders.filter((o) => o.status === 'open' || o.status === 'held' || o.status === 'billed')
     return <OpenBills nav={nav} openOrders={open} tables={state.tables} />
   }
 
-  const plannedParts = [
-    ...orderPayments.map((p) => ({ method: p.method, amountPaisa: p.amountPaisa })),
-    ...(amount ? [{ method, amountPaisa: rupeesToPaisa(Number(amount) || 0) }] : []),
-  ]
-  const taxBps = plannedTaxBps(state.outlet, plannedParts)
-  const totals = calculateBill({
-    lines: order.lines,
-    discount: order.discount,
-    serviceChargeBps: state.outlet.serviceChargeBps,
-    serviceChargeOn: order.serviceChargeOn && state.outlet.serviceChargeEnabled,
-    taxBps,
-  })
+  const readOnly = order.status === 'paid' || order.status === 'void'
   const paid = paidPaisa(state.payments, order.id)
+  const amountNumber = amount.trim() === '' ? null : Number(amount)
+  const amountValid = amountNumber === null || (Number.isFinite(amountNumber) && amountNumber > 0)
+  const plannedAmount = amountNumber === null ? null : rupeesToPaisa(Math.max(0, amountNumber))
+  let taxBps = order.billedTotals?.taxBps ?? plannedTaxBps(state.outlet, orderPayments.map((pay) => ({ method: pay.method, amountPaisa: pay.amountPaisa })))
+  let totals = order.billedTotals
+    ? {
+        subtotalPaisa: order.billedTotals.subtotalPaisa,
+        discountPaisa: order.billedTotals.discountPaisa,
+        serviceChargePaisa: order.billedTotals.serviceChargePaisa,
+        taxPaisa: order.billedTotals.taxPaisa,
+        totalPaisa: order.billedTotals.totalPaisa,
+      }
+    : calculateBill({
+        lines: order.lines,
+        discount: order.discount,
+        serviceChargeBps: state.outlet.serviceChargeBps,
+        serviceChargeOn: order.serviceChargeOn && state.outlet.serviceChargeEnabled,
+        taxBps,
+      })
+  if (!order.billedTotals) {
+    for (let i = 0; i < 4; i += 1) {
+      const remaining = Math.max(0, totals.totalPaisa - paid)
+      const currentPart = plannedAmount === null ? remaining : Math.min(plannedAmount, remaining)
+      const parts = [
+        ...orderPayments.map((pay) => ({ method: pay.method, amountPaisa: pay.amountPaisa })),
+        ...(currentPart > 0 ? [{ method, amountPaisa: currentPart }] : []),
+      ]
+      const nextTaxBps = plannedTaxBps(state.outlet, parts)
+      const nextTotals = calculateBill({
+        lines: order.lines,
+        discount: order.discount,
+        serviceChargeBps: state.outlet.serviceChargeBps,
+        serviceChargeOn: order.serviceChargeOn && state.outlet.serviceChargeEnabled,
+        taxBps: nextTaxBps,
+      })
+      taxBps = nextTaxBps
+      if (nextTotals.totalPaisa === totals.totalPaisa) {
+        totals = nextTotals
+        break
+      }
+      totals = nextTotals
+    }
+  }
   const balance = balancePaisa(totals.totalPaisa, state.payments, order.id)
   const change = changePaisa(tendered, amount, balance)
   const shares = splitEqually(balance > 0 ? balance : totals.totalPaisa, people)
+  const discountNeedsPin =
+    !readOnly &&
+    !discountApproved &&
+    discountNeedsManagerPin(order.discount, subtotalPaisa(order.lines), state.outlet.discountLimitBps) &&
+    !(order.discount?.reason ?? '').startsWith('Manager approved')
+
+  function snapshot() {
+    return {
+      subtotalPaisa: totals.subtotalPaisa,
+      discountPaisa: totals.discountPaisa,
+      serviceChargePaisa: totals.serviceChargePaisa,
+      taxPaisa: totals.taxPaisa,
+      totalPaisa: totals.totalPaisa,
+      taxBps,
+      serviceChargeBps: state.outlet.serviceChargeBps,
+    }
+  }
+
+  function closeZeroBill() {
+    if (!order || readOnly) return
+    const snap = snapshot()
+    update(
+      (draft) => {
+        const target = draft.orders.find((o) => o.id === order.id)
+        if (!target) return
+        target.billedTotals = target.billedTotals ?? snap
+        target.billedAt = target.billedAt ?? nowIso()
+        target.status = 'paid'
+        const table = draft.tables.find((tb) => tb.id === target.tableId)
+        if (table) {
+          table.billRequested = false
+          table.reserved = false
+        }
+      },
+      { entity: 'orders', entityId: order.id, op: 'upsert', payload: { id: order.id, status: 'paid', billedTotals: snap } },
+    )
+    setMessage(t('Bill closed. Nothing was due.', 'Bill band ho gaya. Kuch dena nahi tha.'))
+  }
 
   function addPayment() {
-    if (!order) return
-    const amountPaisa = amount ? rupeesToPaisa(Number(amount) || 0) : balance
-    if (amountPaisa <= 0) return
+    if (!order || readOnly) return
+    if (discountNeedsPin) {
+      setMessage(t('This discount is now above the counter limit. A manager PIN is needed before payment.', 'Yeh Discount ab counter ki limit se zyada hai. Payment se pehle manager ka PIN chahiye.'))
+      setDiscountPinOpen(true)
+      return
+    }
+    if (balance <= 0) {
+      closeZeroBill()
+      return
+    }
+    if (!amountValid) {
+      setMessage(t('Write a correct amount in Rs, or leave it empty for the full balance.', 'Sahi raqam Rs mein likho, ya pura Baaki lene ke liye khaali chhod do.'))
+      return
+    }
+    const requested = plannedAmount === null ? balance : plannedAmount
+    const amountPaisa = Math.min(requested, balance)
+    const capped = requested > balance
+    if (amountPaisa <= 0) {
+      setMessage(t('Write a correct amount in Rs, or leave it empty for the full balance.', 'Sahi raqam Rs mein likho, ya pura Baaki lene ke liye khaali chhod do.'))
+      return
+    }
+    if (method === 'cash' && tendered.trim() !== '') {
+      const tenderedNumber = Number(tendered)
+      if (!Number.isFinite(tenderedNumber) || tenderedNumber < 0) {
+        setMessage(t('Write the cash given correctly in Rs.', 'Diya gaya Cash sahi Rs mein likho.'))
+        return
+      }
+      if (rupeesToPaisa(tenderedNumber) < amountPaisa) {
+        setMessage(t('Cash given is less than the bill amount. Ask for the full cash first.', 'Diya gaya Cash Bill ki raqam se kam hai. Pehle pura Cash mango.'))
+        return
+      }
+    }
     if (method === 'udhaar' && !customerName.trim() && !order.customerName) {
       setMessage(t('Write the customer name for udhaar, so the khata is clear.', 'Udhaar ke liye customer ka naam likho, taake khata saaf rahe.'))
       return
@@ -396,7 +535,7 @@ export default function Bill({ nav, orderId }: Readonly<{ nav: Nav; orderId?: st
       orderId: order.id,
       method,
       amountPaisa,
-      tenderedPaisa: tendered ? rupeesToPaisa(Number(tendered) || 0) : amountPaisa,
+      tenderedPaisa: tendered.trim() !== '' ? rupeesToPaisa(Number(tendered) || 0) : amountPaisa,
       customerName: customerName.trim() || order.customerName,
       kind: 'payment',
       linkedPaymentId: null,
@@ -404,16 +543,21 @@ export default function Bill({ nav, orderId }: Readonly<{ nav: Nav; orderId?: st
       createdBy: staff?.id ?? 'system',
     }
     const newPaid = paid + amountPaisa
+    const snap = snapshot()
     update(
       (draft) => {
         draft.payments = [payment, ...draft.payments]
         const target = draft.orders.find((o) => o.id === order.id)
         if (target) {
+          target.billedTotals = target.billedTotals ?? snap
           target.billedAt = target.billedAt ?? nowIso()
           if (newPaid >= totals.totalPaisa) {
             target.status = 'paid'
-            const table = draft.tables.find((t) => t.id === target.tableId)
-            if (table) table.billRequested = false
+            const table = draft.tables.find((tb) => tb.id === target.tableId)
+            if (table) {
+              table.billRequested = false
+              table.reserved = false
+            }
           } else {
             target.status = 'billed'
           }
@@ -423,12 +567,21 @@ export default function Bill({ nav, orderId }: Readonly<{ nav: Nav; orderId?: st
     )
     setAmount('')
     setTendered('')
-    setMessage(newPaid >= totals.totalPaisa ? t('Bill paid. Table is free.', 'Bill ho gaya. Table khali hai.') : t('Part payment saved. Balance is still open.', 'Kuch payment save ho gayi. Baaki abhi khula hai.'))
+    const capNote = capped ? t(' Amount was capped at the balance.', ' Raqam Baaki tak mehdood kar di gayi.') : ''
+    setMessage(
+      newPaid >= totals.totalPaisa
+        ? t('Bill paid. Table is free.', 'Bill ho gaya. Table khaali hai.') + capNote
+        : t('Part payment saved. Balance is still open.', 'Kuch payment save ho gayi. Baaki abhi khula hai.') + capNote,
+    )
   }
 
   async function printReceipt() {
     if (!order) return
-    const lines = receiptLines(state, order, totals)
+    if (state.outlet.printerMode === 'none') {
+      setMessage(t('No printer is set for this outlet. Choose a printer in Settings, or send the WhatsApp receipt.', 'Is outlet ke liye koi printer set nahi hai. Settings mein printer chuno, ya WhatsApp receipt bhejo.'))
+      return
+    }
+    const lines = receiptLines(state, order, totals, taxBps)
     if (state.outlet.printerMode === 'bluetooth') {
       try {
         await printViaBluetooth(lines, state.outlet.printerWidthMm)
@@ -442,27 +595,65 @@ export default function Bill({ nav, orderId }: Readonly<{ nav: Nav; orderId?: st
     setTimeout(browserPrint, 50)
   }
 
+  function splitBlockReason(): string | null {
+    if (!order || readOnly) return t('This bill is closed, it cannot be split.', 'Yeh Bill band hai, alag nahi ho sakta.')
+    if (orderPayments.length > 0) return t('Part payment is already taken, so this bill cannot be split by item now.', 'Kuch payment pehle hi li ja chuki hai, is liye ab yeh Bill item ke hisaab se alag nahi ho sakta.')
+    if (order.discount) return t('Remove the discount first, then split by item. Discount does not split cleanly.', 'Pehle Discount hatao, phir item ke hisaab se alag karo. Discount saaf tor par taqseem nahi hota.')
+    if (order.billedTotals) return t('This bill total is already locked, it cannot be split now.', 'Is Bill ka total pehle hi band ho chuka hai, ab alag nahi ho sakta.')
+    return null
+  }
+
+  function openSplit() {
+    const blocked = splitBlockReason()
+    if (blocked) {
+      setMessage(blocked)
+      return
+    }
+    setSelectedLineIds([])
+    setSplitItemsOpen(true)
+  }
+
   function splitByItems() {
     if (!order || selectedLineIds.length === 0) return
+    const activeLines = order.lines.filter((l) => l.kitchenStatus !== 'cancelled')
+    if (selectedLineIds.length >= activeLines.length) {
+      setMessage(t('Leave at least one item on the first bill. All items cannot move to the separate bill.', 'Pehle Bill par kam az kam aik item chhodo. Saaray item alag Bill par nahi ja sakte.'))
+      return
+    }
     const splitOrder: Order = {
       ...structuredClone(order),
       id: newId(),
       number: state.nextOrderNumber,
-      lines: order.lines.filter((l) => selectedLineIds.includes(l.id)),
+      lines: order.lines.filter((l) => selectedLineIds.includes(l.id) && l.kitchenStatus !== 'cancelled'),
       status: 'billed',
       discount: null,
+      billedAt: null,
+      billedTotals: null,
+      voidedAt: null,
+      voidReason: '',
       splitGroupId: order.splitGroupId ?? order.id,
       createdAt: nowIso(),
     }
-    update((draft) => {
-      const source = draft.orders.find((o) => o.id === order.id)
-      if (!source) return
-      source.lines = source.lines.filter((l) => !selectedLineIds.includes(l.id))
-      source.splitGroupId = source.splitGroupId ?? source.id
-      draft.orders = [splitOrder, ...draft.orders]
-      draft.nextOrderNumber += 1
-    })
-    audit('split-bill', `Order ${order.number} split into order ${splitOrder.number} by item`)
+    const entry = {
+      id: newId(),
+      at: nowIso(),
+      byStaffId: staff?.id ?? 'system',
+      action: 'split-bill',
+      detail: `Order ${order.number} split into order ${splitOrder.number} by item`,
+      reason: '',
+    }
+    update(
+      (draft) => {
+        const source = draft.orders.find((o) => o.id === order.id)
+        if (!source) return
+        source.lines = source.lines.filter((l) => !selectedLineIds.includes(l.id))
+        source.splitGroupId = source.splitGroupId ?? source.id
+        draft.orders = [splitOrder, ...draft.orders]
+        draft.nextOrderNumber += 1
+        draft.audit = [entry, ...draft.audit].slice(0, 1000)
+      },
+      { entity: 'orders', entityId: splitOrder.id, op: 'append', payload: splitOrder },
+    )
     setSplitItemsOpen(false)
     nav.go('bill', splitOrder.id)
   }
@@ -471,25 +662,47 @@ export default function Bill({ nav, orderId }: Readonly<{ nav: Nav; orderId?: st
     setSelectedLineIds((ids) => (checked ? [...ids, lineId] : ids.filter((id) => id !== lineId)))
   }
 
+  function openVoid() {
+    if (!order || readOnly) return
+    if (orderPayments.length > 0) {
+      setMessage(t('Payment is already taken on this bill, so it cannot be voided here. Ask the owner.', 'Is Bill par payment li ja chuki hai, is liye yahan void nahi ho sakta. Malik se poochho.'))
+      return
+    }
+    setVoidOpen(true)
+  }
+
   function voidBill(name: string) {
-    if (!order) return
-    update((draft) => {
-      const target = draft.orders.find((o) => o.id === order.id)
-      if (target) {
-        target.status = 'void'
-        target.voidReason = voidReason.trim()
-      }
-      const table = draft.tables.find((t) => t.id === order.tableId)
-      if (table) table.billRequested = false
-    })
-    audit('void', `Order ${order.number} voided, approved by ${name}`, voidReason.trim())
+    if (!order || readOnly) return
+    const entry = {
+      id: newId(),
+      at: nowIso(),
+      byStaffId: staff?.id ?? 'system',
+      action: 'void',
+      detail: `Order ${order.number} voided, approved by ${name}`,
+      reason: voidReason.trim(),
+    }
+    update(
+      (draft) => {
+        const target = draft.orders.find((o) => o.id === order.id)
+        if (target) {
+          target.status = 'void'
+          target.voidedAt = nowIso()
+          target.voidReason = voidReason.trim()
+        }
+        const table = draft.tables.find((tb) => tb.id === order.tableId)
+        if (table) table.billRequested = false
+        draft.audit = [entry, ...draft.audit].slice(0, 1000)
+      },
+      { entity: 'orders', entityId: order.id, op: 'upsert', payload: { id: order.id, status: 'void', voidReason: voidReason.trim() } },
+    )
     setVoidOpen(false)
     nav.go('tables')
   }
 
-  const receiptText = receiptLines(state, order, totals).join('\n')
+  const receiptText = receiptLines(state, order, totals, taxBps).join('\n')
   const tableName = state.tables.find((t) => t.id === order.tableId)?.name
-  const whatsappHref = whatsappReceiptLink(order.customerPhone || state.outlet.phone, receiptText)
+  const customerDigits = order.customerPhone.replace(/\D/g, '')
+  const whatsappHref = customerDigits.length >= 10 ? whatsappReceiptLink(order.customerPhone, receiptText) : null
   const receiptClass = state.outlet.printerWidthMm === 58 ? 'print-area print-58' : 'print-area print-80'
 
   return (
@@ -505,27 +718,54 @@ export default function Bill({ nav, orderId }: Readonly<{ nav: Nav; orderId?: st
         orderPayments={orderPayments}
         whatsappHref={whatsappHref}
         onPrint={() => void printReceipt()}
-        onSplitByItem={() => setSplitItemsOpen(true)}
-        onVoid={() => setVoidOpen(true)}
+        readOnly={readOnly}
+        onSplitByItem={openSplit}
+        onVoid={openVoid}
       />
-      <PaymentPanel
-        outletMethods={state.outlet.paymentMethods}
-        method={method}
-        onMethodChange={setMethod}
-        amount={amount}
-        onAmountChange={setAmount}
-        tendered={tendered}
-        onTenderedChange={setTendered}
-        customerName={customerName}
-        onCustomerNameChange={setCustomerName}
-        balance={balance}
-        change={change}
-        message={message}
-        onAddPayment={addPayment}
-        people={people}
-        onPeopleChange={setPeople}
-        shares={shares}
-      />
+      {!readOnly ? (
+        <PaymentPanel
+          outletMethods={state.outlet.paymentMethods}
+          method={method}
+          onMethodChange={setMethod}
+          amount={amount}
+          onAmountChange={setAmount}
+          tendered={tendered}
+          onTenderedChange={setTendered}
+          customerName={customerName}
+          onCustomerNameChange={setCustomerName}
+          balance={balance}
+          change={change}
+          message={message}
+          onAddPayment={addPayment}
+          people={people}
+          onPeopleChange={setPeople}
+          shares={shares}
+        />
+      ) : (
+        <section className="rounded-3xl bg-white p-5 shadow-sm">
+          <h3 className="font-display text-xl font-extrabold text-deep">{t('Payment', 'Payment')}</h3>
+          <p className="mt-2 text-sm text-muted-brand">{t('This bill is closed. Payment, split, and void are locked.', 'Yeh Bill band hai. Payment, alag karna aur void band hain.')}</p>
+          {message ? <p className="mt-3 rounded-xl bg-mez/10 p-3 text-sm font-semibold text-mez">{message}</p> : null}
+        </section>
+      )}
+      {discountNeedsPin ? (
+        <div className="rounded-3xl bg-amber-brand/25 p-5 lg:col-span-2">
+          <p className="font-bold">{t('Discount is above the counter limit now.', 'Discount ab counter ki limit se zyada hai.')}</p>
+          <p className="mt-1 text-sm">{t('A manager PIN is needed before payment.', 'Payment se pehle manager ka PIN chahiye.')}</p>
+          <GhostButton className="mt-3" onClick={() => setDiscountPinOpen(true)}>{t('Manager PIN', 'Manager ka PIN')}</GhostButton>
+        </div>
+      ) : null}
+      {discountPinOpen ? (
+        <ManagerPinSheet
+          title={t('Discount approval', 'Discount ki manzoori')}
+          onClose={() => setDiscountPinOpen(false)}
+          onOk={() => {
+            setDiscountApproved(true)
+            setDiscountPinOpen(false)
+            setMessage(t('Discount approved. Take payment now.', 'Discount manzoor ho gaya. Ab payment lo.'))
+          }}
+        />
+      ) : null}
       {splitItemsOpen ? (
         <SplitByItemSheet
           order={order}

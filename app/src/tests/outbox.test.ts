@@ -75,6 +75,8 @@ describe('day closing', () => {
       createdAt: nowIso(),
       createdBy: state.staff[0].id,
       billedAt: nowIso(),
+      billedTotals: null,
+      voidedAt: null,
       voidReason: '',
       mergedFromTableIds: [],
       splitGroupId: null,
@@ -94,7 +96,7 @@ describe('day closing', () => {
     state.orders = [order]
     state.payments = [payment]
     state.expenses = [
-      { id: 'expense-1', category: 'Doodh', amountPaisa: rupeesToPaisa(150), note: '', createdAt: nowIso(), createdBy: state.staff[0].id },
+      { id: 'expense-1', category: 'Doodh', amountPaisa: rupeesToPaisa(150), method: 'cash', note: '', createdAt: nowIso(), createdBy: state.staff[0].id },
     ]
     const summary = daySummary(state)
     expect(summary.orderCount).toBe(1)

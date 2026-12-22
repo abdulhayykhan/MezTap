@@ -92,7 +92,7 @@ Mobile is the primary device. Desktop is the same app expanded, never a separate
 - Sync status shown as a simple green or yellow dot. No technical words for staff.
 - Works on a low-end Android phone on a weak connection. First load must be light, and the app must open from cache after install.
 - Installable PWA from a link or QR code. No Play Store wait for the pilot.
-- Simple English labels with clear icons by default. A Roman Urdu label toggle is an open decision, listed in section 17.
+- Roman Urdu labels with clear icons by default, with an English toggle. Decided 22 December 2026, see Decisions D-21. Cafe-standard words such as Order, Table, Kitchen, Bill, Cash, and Card stay unchanged in both languages.
 
 ### Desktop and laptop
 
@@ -319,7 +319,7 @@ Relative weeks, starting after finals and after validation step 1.
 ## 17. Open decisions
 
 1. Domain and trademark: confirm meztap.com, meztap.pk, and getmeztap.com availability at a registrar, check Play Store and social handles, then buy only the cheapest clean option.
-2. Language toggle: simple English with icons by default, with an optional Roman Urdu label toggle for staff. Needs an explicit yes before building, since project copy is English by default.
+2. Language: decided 22 December 2026. Roman Urdu is the app default with an English toggle, see Decisions D-21. Documentation stays English.
 3. Pilot outlets: name 5 candidate cafes or fast food outlets where a warm introduction exists.
 4. Printer priority: Bluetooth thermal first for phone counters, or LAN first for fixed counters. Decide from pilot outlet hardware.
 5. Pricing final check: Rs 999 Counter is a hypothesis until 10 owners react to it.

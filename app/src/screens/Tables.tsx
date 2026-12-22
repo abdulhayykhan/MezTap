@@ -4,6 +4,7 @@ import { Chip, EmptyState, GhostButton, PrimaryButton, Sheet } from '../componen
 import { formatRs } from '../lib/money'
 import { elapsedMinutes } from '../lib/ids'
 import { openOrderForTable, tableRunningTotal, tableState } from '../lib/orders'
+import { newId, nowIso } from '../lib/ids'
 import type { Nav } from './Orders'
 import { useLang } from '../lib/i18n'
 
@@ -32,14 +33,18 @@ const STATE_STYLE: Record<string, string> = {
 }
 
 export default function Tables({ nav }: Readonly<{ nav: Nav }>) {
-  const { state, update, audit } = useStore()
+  const { state, staff, update } = useStore()
+  const role = staff?.role ?? 'waiter'
+  const canBill = role === 'owner' || role === 'manager' || role === 'counter'
+  const canManageTables = canBill
   const { t } = useLang()
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [tick, setTick] = useState(0)
   useEffect(() => {
     const timer = setInterval(() => setTick((prev) => prev + 1), 60000)
     return () => clearInterval(timer)
-  }, [tick])
+  }, [])
+  void tick
 
   const selected = state.tables.find((t) => t.id === selectedId)
   const selectedOrder = selected ? openOrderForTable(state, selected.id) : undefined
@@ -54,14 +59,26 @@ export default function Tables({ nav }: Readonly<{ nav: Nav }>) {
 
   function moveTable(fromTableId: string, toTableId: string) {
     const order = openOrderForTable(state, fromTableId)
-    if (!order) return
-    update((draft) => {
-      const target = draft.orders.find((o) => o.id === order.id)
-      if (target) target.tableId = toTableId
-      const from = draft.tables.find((t) => t.id === fromTableId)
-      if (from) from.billRequested = false
-    })
-    audit('table-move', `Order ${order.number} moved to ${state.tables.find((t) => t.id === toTableId)?.name}`)
+    const targetTable = state.tables.find((tb) => tb.id === toTableId)
+    if (!order || !targetTable || targetTable.reserved || targetTable.billRequested || openOrderForTable(state, toTableId)) return
+    const entry = {
+      id: newId(),
+      at: nowIso(),
+      byStaffId: staff?.id ?? 'system',
+      action: 'table-move',
+      detail: `Order ${order.number} moved to ${targetTable.name}`,
+      reason: '',
+    }
+    update(
+      (draft) => {
+        const target = draft.orders.find((o) => o.id === order.id)
+        if (target) target.tableId = toTableId
+        const from = draft.tables.find((tb) => tb.id === fromTableId)
+        if (from) from.billRequested = false
+        draft.audit = [entry, ...draft.audit].slice(0, 1000)
+      },
+      { entity: 'orders', entityId: order.id, op: 'upsert', payload: { id: order.id, tableId: toTableId } },
+    )
     setSelectedId(toTableId)
   }
 
@@ -72,38 +89,58 @@ export default function Tables({ nav }: Readonly<{ nav: Nav }>) {
       moveTable(selected.id, targetTableId)
       return
     }
-    update((draft) => {
-      const source = draft.orders.find((o) => o.id === selectedOrder.id)
-      const target = draft.orders.find((o) => o.id === targetOrder.id)
-      if (!source || !target) return
-      target.lines = [...target.lines, ...source.lines]
-      target.mergedFromTableIds = [...target.mergedFromTableIds, selected.id]
-      source.lines = []
-      source.status = 'void'
-      source.voidReason = `Merged into order ${target.number}`
-      const table = draft.tables.find((t) => t.id === selected.id)
-      if (table) table.billRequested = false
-    })
-    audit('table-merge', `Order ${selectedOrder.number} merged into order ${targetOrder.number}`)
+    if (targetOrder.status === 'billed' || selectedOrder.status === 'billed') return
+    const entry = {
+      id: newId(),
+      at: nowIso(),
+      byStaffId: staff?.id ?? 'system',
+      action: 'table-merge',
+      detail: `Order ${selectedOrder.number} merged into order ${targetOrder.number}`,
+      reason: '',
+    }
+    update(
+      (draft) => {
+        const source = draft.orders.find((o) => o.id === selectedOrder.id)
+        const target = draft.orders.find((o) => o.id === targetOrder.id)
+        if (!source || !target) return
+        target.lines = [...target.lines, ...source.lines]
+        target.mergedFromTableIds = [...target.mergedFromTableIds, selected.id]
+        source.lines = []
+        source.status = 'void'
+        source.voidedAt = nowIso()
+        source.voidReason = `Merged into order ${target.number}`
+        const table = draft.tables.find((tb) => tb.id === selected.id)
+        if (table) table.billRequested = false
+        draft.audit = [entry, ...draft.audit].slice(0, 1000)
+      },
+      { entity: 'orders', entityId: targetOrder.id, op: 'upsert', payload: { id: targetOrder.id, mergedFrom: selectedOrder.id } },
+    )
     setSelectedId(targetTableId)
+  }
+
+  function toggleReserved(tableId: string) {
+    update((draft) => {
+      const table = draft.tables.find((tb) => tb.id === tableId)
+      if (table) table.reserved = !table.reserved
+    })
   }
 
   if (state.tables.length === 0) {
     return (
       <div className="mx-auto max-w-3xl px-4 pt-6">
-        <EmptyState title={t('No tables yet', 'Abhi koi Table nahi')} text={t('Add tables in Settings, or finish setup again from the Menu screen.', 'Settings mein Table add karo, ya Menu screen se setup dobara mukammal karo.')} action={<GhostButton onClick={() => nav.go('settings')}>{t('Open Settings', 'Settings kholo')}</GhostButton>} />
+        <EmptyState title={t('No tables yet', 'Abhi koi Table nahi')} text={t('Ask the manager to add tables in Settings.', 'Manager se kaho Settings mein Table add karein.')} action={role === 'owner' || role === 'manager' ? <GhostButton onClick={() => nav.go('settings')}>{t('Open Settings', 'Settings kholo')}</GhostButton> : undefined} />
       </div>
     )
   }
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 pb-28 pt-4 lg:pb-8">
-      <div className="mb-4 flex flex-wrap gap-3 text-sm font-semibold">
-        <span className="rounded-full bg-white px-3 py-1">{t('Free', 'Khaali')}</span>
-        <span className="rounded-full bg-mez px-3 py-1 text-cream">{t('Occupied', 'Bhara hua')}</span>
-        <span className="rounded-full bg-amber-brand px-3 py-1">{t('Bill requested', 'Bill manga hai')}</span>
-        <span className="rounded-full bg-deep px-3 py-1 text-cream">{t('Reserved', 'Reserve hai')}</span>
-      </div>
+      <p className="mb-4 flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold text-muted-brand" aria-label={t('Table colours', 'Table ke rang')}>
+        <span><span className="mr-1 inline-block h-3 w-3 rounded-full border border-deep/30 bg-white align-middle" />{t('Free', 'Khaali')}</span>
+        <span><span className="mr-1 inline-block h-3 w-3 rounded-full bg-mez align-middle" />{t('Occupied', 'Bhara hua')}</span>
+        <span><span className="mr-1 inline-block h-3 w-3 rounded-full bg-amber-brand align-middle" />{t('Bill requested', 'Bill manga hai')}</span>
+        <span><span className="mr-1 inline-block h-3 w-3 rounded-full bg-deep align-middle" />{t('Reserved', 'Reserve hai')}</span>
+      </p>
       <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
         {state.tables.map((table) => {
           const status = tableState(state, table)
@@ -144,22 +181,27 @@ export default function Tables({ nav }: Readonly<{ nav: Nav }>) {
                   </li>
                 ))}
               </ul>
+              {selected.billRequested || selectedOrder.status === 'billed' ? (
+                <p className="mt-3 rounded-xl bg-amber-brand/25 p-3 text-sm font-bold">
+                  {t('Bill was requested for this table. New items cannot be added until the bill is paid.', 'Is Table ka Bill manga gaya hai. Jab tak Bill ada na ho, naye item nahi add ho sakte.')}
+                </p>
+              ) : null}
               <div className="mt-4 grid grid-cols-2 gap-2">
-                <PrimaryButton onClick={() => nav.go('orders', selectedOrder.id)}>{t('Add round', 'Naya round add karo')}</PrimaryButton>
-                <GhostButton onClick={() => requestBill(selected.id)}>{t('Request bill', 'Bill mango')}</GhostButton>
-                <GhostButton onClick={() => nav.go('bill', selectedOrder.id)}>{t('Open bill', 'Bill kholo')}</GhostButton>
-                <GhostButton
-                  onClick={() =>
-                    update((draft) => {
-                      const table = draft.tables.find((t) => t.id === selected.id)
-                      if (table) table.reserved = !table.reserved
-                    })
-                  }
+                <PrimaryButton
+                  disabled={selected.billRequested || selectedOrder.status === 'billed'}
+                  onClick={() => nav.go('orders', selectedOrder.id, selected.id)}
                 >
-                  {selected.reserved ? t('Remove reserve', 'Reserve khatam karo') : t('Reserve', 'Reserve karo')}
-                </GhostButton>
+                  {t('Add round', 'Naya round add karo')}
+                </PrimaryButton>
+                <GhostButton onClick={() => requestBill(selected.id)}>{t('Request bill', 'Bill mango')}</GhostButton>
+                {canBill ? <GhostButton onClick={() => nav.go('bill', selectedOrder.id)}>{t('Open bill', 'Bill kholo')}</GhostButton> : null}
+                {canManageTables ? (
+                  <GhostButton onClick={() => toggleReserved(selected.id)}>
+                    {selected.reserved ? t('Remove reserve', 'Reserve khatam karo') : t('Reserve', 'Reserve karo')}
+                  </GhostButton>
+                ) : null}
               </div>
-              {freeTables.length ? (
+              {canManageTables && freeTables.length && selectedOrder.status !== 'billed' ? (
                 <div className="mt-4">
                   <p className="mb-2 text-sm font-bold">{t('Move to a free table', 'Khaali Table par le jao')}</p>
                   <div className="flex flex-wrap gap-2">
@@ -169,30 +211,41 @@ export default function Tables({ nav }: Readonly<{ nav: Nav }>) {
                   </div>
                 </div>
               ) : null}
+              {canManageTables && selectedOrder.status !== 'billed' ? (
               <div className="mt-4">
                 <p className="mb-2 text-sm font-bold">{t('Merge into another table', 'Doosri Table ke sath mila do')}</p>
                 <div className="flex flex-wrap gap-2">
-                  {state.tables.filter((t) => t.id !== selected.id && openOrderForTable(state, t.id)).map((t) => (
+                  {state.tables.filter((tb) => tb.id !== selected.id && openOrderForTable(state, tb.id)?.status !== 'billed' && openOrderForTable(state, tb.id)).map((t) => (
                     <Chip key={t.id} onClick={() => mergeInto(t.id)}>{t.name}</Chip>
                   ))}
                 </div>
               </div>
+              ) : null}
             </>
           ) : (
             <>
-              <p className="text-sm text-muted-brand">{t('This table is free.', 'Table khaali hai.')}</p>
-              <PrimaryButton className="mt-4 w-full" onClick={() => nav.go('orders')}>{t('Start order', 'Order shuru karo')}</PrimaryButton>
-              <GhostButton
-                className="mt-2 w-full"
-                onClick={() =>
-                  update((draft) => {
-                    const table = draft.tables.find((t) => t.id === selected.id)
-                    if (table) table.reserved = !table.reserved
-                  })
-                }
-              >
-                {selected.reserved ? t('Remove reserve', 'Reserve khatam karo') : t('Reserve table', 'Table reserve karo')}
-              </GhostButton>
+              {selected.reserved ? (
+                <>
+                  <p className="rounded-xl bg-deep p-3 text-sm font-bold text-cream">
+                    {t('This table is reserved. A new order cannot start here until the reserve is removed.', 'Yeh Table reserve hai. Jab tak reserve khatam na ho, yahan naya Order shuru nahi ho sakta.')}
+                  </p>
+                  <GhostButton className="mt-4 w-full" onClick={() => toggleReserved(selected.id)}>
+                    {t('Remove reserve, guests are here', 'Reserve khatam karo, mehman aa gaye hain')}
+                  </GhostButton>
+                </>
+              ) : selected.billRequested ? (
+                <p className="rounded-xl bg-amber-brand/25 p-3 text-sm font-bold">
+                  {t('Bill was requested for this table. A new order cannot start here yet.', 'Is Table ka Bill manga gaya hai. Yahan abhi naya Order shuru nahi ho sakta.')}
+                </p>
+              ) : (
+                <>
+                  <p className="text-sm text-muted-brand">{t('This table is free.', 'Table khaali hai.')}</p>
+                  <PrimaryButton className="mt-4 w-full" onClick={() => nav.go('orders', undefined, selected.id)}>{t('Start order', 'Order shuru karo')}</PrimaryButton>
+                  <GhostButton className="mt-2 w-full" onClick={() => toggleReserved(selected.id)}>
+                    {t('Reserve table', 'Table reserve karo')}
+                  </GhostButton>
+                </>
+              )}
             </>
           )}
         </Sheet>

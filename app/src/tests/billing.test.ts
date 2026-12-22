@@ -23,10 +23,11 @@ function line(priceRupees: number, qty = 1): OrderLine {
 }
 
 describe('money', () => {
-  it('stores rupees as integer paisa and formats without decimals', () => {
+  it('stores rupees as integer paisa and formats whole rupees without decimals', () => {
     expect(rupeesToPaisa(450)).toBe(45000)
     expect(formatRs(45000)).toBe('Rs 450')
     expect(formatRs(125000)).toBe('Rs 1,250')
+    expect(formatRs(1050)).toBe('Rs 10.50')
   })
 })
 

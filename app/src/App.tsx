@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { StoreProvider, useStore } from './store/state'
-import { GhostButton, Logo, PrimaryButton, inputClass, roleLabel } from './components/ui'
+import { GhostButton, Logo, ManagerPinSheet, PrimaryButton, Sheet, inputClass, roleLabel } from './components/ui'
 import { LanguageToggle, useLang } from './lib/i18n'
-import { PinRateLimiter, verifyPin } from './lib/pin'
+import { getPinLimiter, verifyPin } from './lib/pin'
 import { demoState } from './store/seed'
 import Orders from './screens/Orders'
 import Tables from './screens/Tables'
@@ -16,20 +16,29 @@ import Setup from './screens/Setup'
 type View = 'orders' | 'tables' | 'menu' | 'hisaab' | 'kitchen' | 'bill' | 'settings' | 'setup'
 
 interface Nav {
-  go: (next: string, id?: string) => void
+  go: (next: string, id?: string, tableId?: string) => void
 }
 
 const NAV: { view: View; label: string; labelUr: string; roles: string[] }[] = [
   { view: 'orders', label: 'Orders', labelUr: 'Order', roles: ['owner', 'manager', 'counter', 'waiter'] },
   { view: 'tables', label: 'Tables', labelUr: 'Table', roles: ['owner', 'manager', 'counter', 'waiter'] },
+  { view: 'kitchen', label: 'Kitchen', labelUr: 'Kitchen', roles: ['owner', 'manager', 'counter', 'waiter', 'kitchen'] },
   { view: 'menu', label: 'Menu', labelUr: 'Menu', roles: ['owner', 'manager', 'counter'] },
   { view: 'hisaab', label: 'Hisaab', labelUr: 'Hisaab', roles: ['owner', 'manager'] },
 ]
 
+const ALLOWED_VIEWS: Record<string, View[]> = {
+  owner: ['orders', 'tables', 'kitchen', 'bill', 'menu', 'hisaab', 'settings', 'setup'],
+  manager: ['orders', 'tables', 'kitchen', 'bill', 'menu', 'hisaab', 'settings'],
+  counter: ['orders', 'tables', 'kitchen', 'bill', 'menu'],
+  waiter: ['orders', 'tables', 'kitchen'],
+  kitchen: ['kitchen'],
+}
+
 function resolveEffectiveView(role: string, view: View): View {
-  if (role === 'kitchen' && view !== 'kitchen') return 'kitchen'
-  if (role === 'waiter' && (view === 'hisaab' || view === 'menu' || view === 'settings')) return 'tables'
-  return view
+  const allowed = ALLOWED_VIEWS[role] ?? ['kitchen']
+  if (allowed.includes(view)) return view
+  return allowed[0]
 }
 
 function syncSuffixText(
@@ -42,18 +51,34 @@ function syncSuffixText(
   return t(', synced', ', sync ho gaya')
 }
 
-function useKeyboardShortcuts(go: Nav['go']) {
+function useKeyboardShortcuts(go: Nav['go'], role: string | null) {
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
-      if ((event.target as HTMLElement)?.tagName === 'INPUT' || (event.target as HTMLElement)?.tagName === 'TEXTAREA') return
-      const map: Record<string, View> = { '1': 'orders', '2': 'tables', '3': 'menu', '4': 'hisaab', k: 'kitchen', b: 'bill' }
+      if (!role || event.ctrlKey || event.metaKey || event.altKey) return
+      const target = event.target as HTMLElement | null
+      if (
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)
+      ) {
+        return
+      }
+      if (document.querySelector('dialog[open]')) return
+      const map: Record<string, View> = {
+        '1': 'orders',
+        '2': 'tables',
+        '3': 'menu',
+        '4': 'hisaab',
+        k: 'kitchen',
+        b: 'bill',
+        s: 'settings',
+      }
       const next = map[event.key.toLowerCase()]
-      if (next) go(next)
+      if (next && (ALLOWED_VIEWS[role] ?? []).includes(next)) go(next)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [role])
 }
 
 function LoadingScreen() {
@@ -84,7 +109,7 @@ function AppHeader(
   const { t } = useLang()
   return (
     <header className="sticky top-0 z-40 border-b border-deep/10 bg-cream/95 backdrop-blur">
-      <div className="mx-auto flex w-full max-w-7xl items-center gap-3 px-4 py-2">
+      <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-2 px-4 py-2 sm:gap-3">
         <Logo size={36} />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-bold text-deep">{props.outletName}</p>
@@ -94,15 +119,18 @@ function AppHeader(
             {props.syncSuffix}
           </p>
         </div>
-        {props.isDemo ? <span className="rounded-full bg-amber-brand px-3 py-1 text-xs font-extrabold text-ink">{t('Demo outlet', 'Demo outlet')}</span> : null}
+        {props.isDemo ? (
+          <span className="rounded-full bg-amber-brand px-3 py-1 text-xs font-extrabold text-ink">{t('Demo outlet', 'Demo outlet')}</span>
+        ) : null}
         <button type="button" className="min-h-12 rounded-full bg-white px-4 text-sm font-bold" onClick={props.onKitchen}>
           {t('Kitchen', 'Kitchen')}
         </button>
         {props.canManage ? (
-          <button type="button" className="hidden min-h-12 rounded-full bg-white px-4 text-sm font-bold sm:block" onClick={props.onSettings}>
-            {t('Settings', 'Setting')}
+          <button type="button" className="min-h-12 rounded-full bg-white px-4 text-sm font-bold" onClick={props.onSettings}>
+            {t('Settings', 'Settings')}
           </button>
         ) : null}
+        <LanguageToggle />
         <button
           type="button"
           className="min-h-12 rounded-full bg-deep px-4 text-sm font-bold text-cream"
@@ -116,10 +144,17 @@ function AppHeader(
   )
 }
 
-function ScreenSwitch(props: Readonly<{ effectiveView: View; nav: Nav; orderId: string | undefined }>) {
+function ScreenSwitch(props: Readonly<{ effectiveView: View; nav: Nav; orderId: string | undefined; tableId: string | undefined }>) {
   switch (props.effectiveView) {
     case 'orders':
-      return <Orders key={props.orderId ?? 'orders'} nav={props.nav} initialOrderId={props.orderId} />
+      return (
+        <Orders
+          key={`${props.orderId ?? 'orders'}-${props.tableId ?? 'notable'}`}
+          nav={props.nav}
+          initialOrderId={props.orderId}
+          initialTableId={props.tableId}
+        />
+      )
     case 'tables':
       return <Tables nav={props.nav} />
     case 'kitchen':
@@ -143,14 +178,19 @@ function BottomNav(
   props: Readonly<{
     items: typeof NAV
     effectiveView: View
-    showKitchen: boolean
     onNavigate: (view: View) => void
   }>,
 ) {
   const { t } = useLang()
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-deep/10 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur" aria-label={t('Main menu', 'Main menu')}>
-      <div className="mx-auto grid max-w-xl" style={{ gridTemplateColumns: `repeat(${Math.max(props.items.length, 1)}, minmax(0, 1fr))` }}>
+    <nav
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-deep/10 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
+      aria-label={t('Main menu', 'Main menu')}
+    >
+      <div
+        className="mx-auto grid max-w-xl"
+        style={{ gridTemplateColumns: `repeat(${Math.max(props.items.length, 1)}, minmax(0, 1fr))` }}
+      >
         {props.items.map((item) => (
           <button
             key={item.view}
@@ -163,12 +203,6 @@ function BottomNav(
             {t(item.label, item.labelUr)}
           </button>
         ))}
-        {props.showKitchen ? (
-          <button type="button" className="min-h-16 px-2 text-sm font-extrabold text-mez" onClick={() => props.onNavigate('kitchen')}>
-            <span className="mx-auto mb-0.5 block h-1.5 w-8 rounded-full bg-amber-brand" />
-            <span>{t('Kitchen', 'Kitchen')}</span>
-          </button>
-        ) : null}
       </div>
     </nav>
   )
@@ -176,19 +210,21 @@ function BottomNav(
 
 function Shell() {
   const { t } = useLang()
-  const { state, ready, staff, setStaff, online, pendingCount, syncMode, replaceState } = useStore()
+  const { state, ready, staff, setStaff, online, pendingCount, syncMode, replaceState, saveError, loadError } = useStore()
   const [view, setView] = useState<View>('orders')
   const [orderId, setOrderId] = useState<string | undefined>(undefined)
+  const [tableId, setTableId] = useState<string | undefined>(undefined)
 
   const nav: Nav = {
-    go: (next: string, id?: string) => {
+    go: (next: string, id?: string, nextTableId?: string) => {
       setView(next as View)
       setOrderId(id)
+      setTableId(nextTableId)
       window.scrollTo({ top: 0 })
     },
   }
 
-  useKeyboardShortcuts(nav.go)
+  useKeyboardShortcuts(nav.go, staff?.role ?? null)
 
   if (!ready) {
     return <LoadingScreen />
@@ -202,7 +238,6 @@ function Shell() {
     return <SignIn onDemo={async () => replaceState(await demoState())} />
   }
 
-  const isDemo = state.outlet.name === 'Demo Cafe'
   const visibleNav = NAV.filter((item) => item.roles.includes(staff.role))
   const effectiveView = resolveEffectiveView(staff.role, view)
 
@@ -212,31 +247,42 @@ function Shell() {
         outletName={state.outlet.name}
         online={online}
         syncSuffix={syncSuffixText(syncMode, pendingCount, t)}
-        isDemo={isDemo}
+        isDemo={state.isDemo}
         canManage={staff.role === 'owner' || staff.role === 'manager'}
         staffLabel={`${staff.name.split(' ')[0]}, ${roleLabel(staff.role, t)}`}
         onKitchen={() => nav.go('kitchen')}
         onSettings={() => nav.go('settings')}
-        onSwitchStaff={() => setStaff(null)}
+        onSwitchStaff={() => {
+          setStaff(null)
+          setView('orders')
+          setOrderId(undefined)
+          setTableId(undefined)
+        }}
       />
 
-      <main>
-        <ScreenSwitch effectiveView={effectiveView} nav={nav} orderId={orderId} />
+      {saveError || loadError ? (
+        <p role="alert" className="mx-auto max-w-xl px-4 pt-3 text-sm font-bold text-chili">
+          {t('Data could not be saved on this device. Billing still works, do not close the app.', 'Data isi phone mein save nahi ho saka. Bill phir bhi banega, app band na karein.')}
+        </p>
+      ) : null}
+      <main className="pb-24">
+        <ScreenSwitch effectiveView={effectiveView} nav={nav} orderId={orderId} tableId={tableId} />
       </main>
 
-      <BottomNav items={visibleNav} effectiveView={effectiveView} showKitchen={staff.role === 'kitchen'} onNavigate={(next) => nav.go(next)} />
+      <BottomNav items={visibleNav} effectiveView={effectiveView} onNavigate={(next) => nav.go(next)} />
     </div>
   )
 }
 
-const limiter = new PinRateLimiter()
+const limiter = getPinLimiter()
 
 function SignIn({ onDemo }: Readonly<{ onDemo: () => Promise<void> }>) {
   const { t } = useLang()
   const { state, setStaff } = useStore()
-  const [selectedId, setSelectedId] = useState(state.staff.find((s) => s.active)?.id ?? '')
+  const [selectedId, setSelectedId] = useState('')
   const [pin, setPin] = useState('')
   const [error, setError] = useState('')
+  const [demoConfirmOpen, setDemoConfirmOpen] = useState(false)
 
   async function signIn() {
     if (limiter.locked) {
@@ -246,6 +292,8 @@ function SignIn({ onDemo }: Readonly<{ onDemo: () => Promise<void> }>) {
     const person = state.staff.find((s) => s.id === selectedId && s.active)
     if (person && (await verifyPin(pin, person.pinSalt, person.pinHash))) {
       limiter.recordSuccess()
+      setError('')
+      setPin('')
       setStaff(person)
       return
     }
@@ -273,13 +321,23 @@ function SignIn({ onDemo }: Readonly<{ onDemo: () => Promise<void> }>) {
               <button
                 key={person.id}
                 type="button"
+                aria-pressed={selectedId === person.id}
                 className={`min-h-14 rounded-2xl px-4 text-left font-bold ${selectedId === person.id ? 'bg-mez text-cream' : 'bg-white'}`}
-                onClick={() => setSelectedId(person.id)}
+                onClick={() => {
+                  setSelectedId(person.id)
+                  setError('')
+                  setPin('')
+                }}
               >
                 {person.name} <span className="text-sm font-semibold opacity-80">, {roleLabel(person.role, t)}</span>
               </button>
             ))}
         </div>
+        {state.staff.filter((s) => s.active).length === 0 ? (
+          <p className="mt-3 rounded-xl bg-chili/10 p-3 text-center text-sm font-bold text-chili">
+            {t('No active staff found. Ask the owner to check setup and staff PINs.', 'Koi chalu staff nahi mila. Malik se setup aur staff PIN check karwayein.')}
+          </p>
+        ) : null}
         <input
           className={`${inputClass} mt-4 text-center text-2xl tracking-[0.5em]`}
           inputMode="numeric"
@@ -288,7 +346,10 @@ function SignIn({ onDemo }: Readonly<{ onDemo: () => Promise<void> }>) {
           value={pin}
           aria-label={t('PIN', 'PIN')}
           placeholder={t('PIN', 'PIN')}
-          onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
+          onChange={(e) => {
+            setPin(e.target.value.replace(/\D/g, ''))
+            setError('')
+          }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && pin.length === 4) void signIn()
           }}
@@ -297,13 +358,37 @@ function SignIn({ onDemo }: Readonly<{ onDemo: () => Promise<void> }>) {
         <PrimaryButton className="mt-4 w-full" disabled={pin.length !== 4 || !selectedId} onClick={() => void signIn()}>
           {t('Sign in', 'Andar jayein')}
         </PrimaryButton>
-        {state.outlet.name !== 'Demo Cafe' ? (
-          <GhostButton className="mt-2 w-full" onClick={() => void onDemo()}>
+        {state.isDemo ? (
+          <p className="mt-3 text-center text-xs text-muted-brand">
+            {t(
+              'Demo PINs: owner 1234, manager 2345, counter 3456, waiter 4567, kitchen 5678.',
+              'Demo PIN: Malik 1234, manager 2345, counter 3456, waiter 4567, Kitchen 5678.',
+            )}
+          </p>
+        ) : (
+          <GhostButton className="mt-2 w-full" onClick={() => setDemoConfirmOpen(true)}>
             {t('Open demo outlet for testing', 'Testing ke liye demo outlet kholein')}
           </GhostButton>
-        ) : (
-          <p className="mt-3 text-center text-xs text-muted-brand">{t('Demo PINs: owner 1234, manager 2345, counter 3456, waiter 4567, kitchen 5678.', 'Demo PIN: owner 1234, manager 2345, counter 3456, waiter 4567, kitchen 5678.')}</p>
         )}
+        {demoConfirmOpen ? (
+          <Sheet title={t('Replace this outlet with the demo?', 'Is outlet ko demo se badal dein?')} onClose={() => setDemoConfirmOpen(false)}>
+            <p className="mb-3 text-sm font-semibold text-chili">
+              {t(
+                'Warning: this wipes the real outlet data on this device and replaces it with demo data. Export first if you need the data. Owner PIN is required.',
+                'Khabardar: is se is device par asal outlet ka data mit jayega aur demo data aa jayega. Data chahiye to pehle export kar lein. Malik ka PIN lazmi hai.',
+              )}
+            </p>
+            <ManagerPinSheet
+              ownerOnly
+              title={t('Confirm demo wipe', 'Demo wipe confirm karein')}
+              onClose={() => setDemoConfirmOpen(false)}
+              onOk={() => {
+                setDemoConfirmOpen(false)
+                void onDemo()
+              }}
+            />
+          </Sheet>
+        ) : null}
       </div>
     </main>
   )

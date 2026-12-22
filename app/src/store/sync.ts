@@ -11,10 +11,15 @@ export interface SyncAdapter {
   push(entries: OutboxEntry[]): Promise<SyncResult>
 }
 
-/** Local-only mode: everything stays on this device, billing never waits. */
+/**
+ * Local-only mode: everything stays on this device, billing never waits.
+ * Push reports nothing sent, so callers must leave entries pending and
+ * must not stamp a sync time. The backlog goes out once Supabase is
+ * configured.
+ */
 export class LocalOnlyAdapter implements SyncAdapter {
   readonly mode = 'local' as const
-  async push(): Promise<SyncResult> {
+  async push(_entries: OutboxEntry[] = []): Promise<SyncResult> {
     return { sentIds: [], mode: 'local' }
   }
 }
@@ -52,12 +57,17 @@ export class SupabaseAdapter implements SyncAdapter {
   }
 }
 
+function cleanEnv(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined
+  const trimmed = value.trim()
+  return trimmed === '' ? undefined : trimmed
+}
+
 export function createSyncAdapter(): SyncAdapter {
-  const url = (import.meta.env.VITE_SUPABASE_URL ?? import.meta.env.NEXT_PUBLIC_SUPABASE_URL) as string | undefined
-  const anonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY ?? import.meta.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) as
-    | string
-    | undefined
-  const outletId = import.meta.env.VITE_OUTLET_ID as string | undefined
+  const url = cleanEnv(import.meta.env.VITE_SUPABASE_URL) ?? cleanEnv(import.meta.env.NEXT_PUBLIC_SUPABASE_URL)
+  const anonKey =
+    cleanEnv(import.meta.env.VITE_SUPABASE_ANON_KEY) ?? cleanEnv(import.meta.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
+  const outletId = cleanEnv(import.meta.env.VITE_OUTLET_ID)
   if (url && anonKey && outletId) return new SupabaseAdapter(url, anonKey, outletId)
   return new LocalOnlyAdapter()
 }

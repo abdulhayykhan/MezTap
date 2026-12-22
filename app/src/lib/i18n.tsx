@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 
 /**
  * MezTap language layer (Decisions D-21).
@@ -33,6 +33,10 @@ function initialLanguage(): Language {
 
 export function LanguageProvider({ children }: Readonly<{ children: ReactNode }>) {
   const [lang, setLangState] = useState<Language>(initialLanguage)
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') document.documentElement.lang = lang
+  }, [lang])
 
   const setLang = useCallback((next: Language) => {
     setLangState(next)

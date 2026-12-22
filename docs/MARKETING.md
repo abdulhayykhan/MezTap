@@ -72,7 +72,7 @@ These rules apply to every video, caption, message, and demo. No exceptions for 
 | 4 | Offline billing demo | 30 to 45 seconds, vertical | Prove billing never stops |
 | 5 | Day closing and hisaab demo | 45 to 60 seconds, vertical | Prove cash tally and owner control |
 
-Production notes for all videos: record the real app on a real phone, large readable screen, demo label visible, captions burned in, first 2 seconds show the result or the pain, one message per video, end card with MezTap name, tagline, and one next step. Roman Urdu is used in spoken lines and caption variants below. On-screen product labels stay English as in the app.
+Production notes for all videos: record the real app on a real phone, large readable screen, demo label visible, captions burned in, first 2 seconds show the result or the pain, one message per video, end card with MezTap name, tagline, and one next step. Roman Urdu is used in spoken lines and caption variants below. On-screen product labels are Roman Urdu by default as in the app, with the English toggle shown only if the video is aimed at English-speaking owners.
 
 ## 4. Video 1, table to kitchen in one tap
 

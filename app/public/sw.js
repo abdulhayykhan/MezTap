@@ -1,10 +1,10 @@
 /* MezTap offline shell. App data lives in IndexedDB, never in this cache. */
-const CACHE = 'meztap-shell-v1'
-const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/icon.svg']
+const CACHE = 'meztap-shell-v2'
+const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon.svg']
 
 async function installShell() {
   const cache = await caches.open(CACHE)
-  await cache.addAll(SHELL)
+  await Promise.allSettled(SHELL.map((url) => cache.add(url)))
   await self.skipWaiting()
 }
 
@@ -23,29 +23,34 @@ async function cacheResponse(request, response) {
   }
 }
 
-async function fetchAndCache(request, cached) {
-  try {
-    const response = await fetch(request)
-    if (response.ok) {
-      await cacheResponse(request, response.clone())
-    }
-    return response
-  } catch {
-    return cached
+async function fetchAndCache(request) {
+  const response = await fetch(request)
+  if (response.ok) {
+    await cacheResponse(request, response.clone())
   }
+  return response
 }
 
-async function handleFetch(request) {
+async function handleFetch(event) {
+  const { request } = event
   if (request.mode === 'navigate') {
     try {
-      return await fetch(request)
+      const response = await fetch(request)
+      if (response.ok) event.waitUntil(cacheResponse('/index.html', response.clone()))
+      return response
     } catch {
-      return caches.match('/index.html')
+      const cached = await caches.match('/index.html')
+      if (cached) return cached
+      return caches.match('/')
     }
   }
   const cached = await caches.match(request)
-  const network = fetchAndCache(request, cached)
-  return cached || network
+  const revalidate = fetchAndCache(request).catch(() => cached)
+  if (cached) {
+    event.waitUntil(revalidate)
+    return cached
+  }
+  return revalidate
 }
 
 self.addEventListener('install', (event) => {
@@ -61,5 +66,5 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return
   const url = new URL(request.url)
   if (url.origin !== self.location.origin) return
-  event.respondWith(handleFetch(request))
+  event.respondWith(handleFetch(event))
 })

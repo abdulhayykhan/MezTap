@@ -86,6 +86,16 @@ export interface Discount {
   reason: string
 }
 
+export interface BillSnapshot {
+  subtotalPaisa: number
+  discountPaisa: number
+  serviceChargePaisa: number
+  taxPaisa: number
+  totalPaisa: number
+  taxBps: number
+  serviceChargeBps: number
+}
+
 export interface Order {
   id: string
   number: number
@@ -102,6 +112,8 @@ export interface Order {
   createdAt: string
   createdBy: string
   billedAt: string | null
+  billedTotals: BillSnapshot | null
+  voidedAt: string | null
   voidReason: string
   mergedFromTableIds: string[]
   splitGroupId: string | null
@@ -124,6 +136,7 @@ export interface Expense {
   id: string
   category: string
   amountPaisa: number
+  method: PaymentMethod
   note: string
   createdAt: string
   createdBy: string
@@ -163,6 +176,7 @@ export interface OutboxEntry {
 }
 
 export interface AppState {
+  isDemo: boolean
   setupComplete: boolean
   setupStep: number
   outlet: Outlet

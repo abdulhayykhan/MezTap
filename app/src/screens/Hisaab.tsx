@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { useStore } from '../store/state'
-import type { AuditEntry, DayClose } from '../types'
-import { Field, GhostButton, ManagerPinSheet, PrimaryButton, Sheet, inputClass } from '../components/ui'
+import type { AuditEntry, DayClose, Payment, PaymentMethod } from '../types'
+import { Chip, Field, GhostButton, ManagerPinSheet, PrimaryButton, Sheet, inputClass } from '../components/ui'
 import { formatRs, rupeesToPaisa } from '../lib/money'
 import { closingVariance, daySummary, type DaySummary } from '../lib/hisaab'
-import { newId, nowIso, todayKey } from '../lib/ids'
+import { newId, nowIso, todayKey, dateKey } from '../lib/ids'
 import type { Nav } from './Orders'
 import { useLang } from '../lib/i18n'
 
@@ -22,6 +22,18 @@ function varianceText(variance: number, t: Translate): string {
   if (variance === 0) return t('Cash tallies exactly.', 'Cash bilkul barabar hai.')
   if (variance > 0) return t(`${formatRs(variance)} extra in drawer.`, `Drawer mein ${formatRs(variance)} zyada hain.`)
   return t(`${formatRs(-variance)} short in drawer.`, `Drawer mein ${formatRs(-variance)} kam hain.`)
+}
+
+function methodLabel(t: Translate, method: PaymentMethod): string {
+  const labels: Record<PaymentMethod, string> = {
+    cash: t('Cash', 'Cash'),
+    card: t('Card', 'Card'),
+    jazzcash: t('JazzCash', 'JazzCash'),
+    easypaisa: t('Easypaisa', 'Easypaisa'),
+    raast: t('Raast QR', 'Raast QR'),
+    udhaar: t('Udhaar', 'Udhaar'),
+  }
+  return labels[method]
 }
 
 function orderTypeLabel(t: Translate, type: string): string {
@@ -95,6 +107,14 @@ function StatGrid({ summary }: Readonly<{ summary: DaySummary }>) {
       <Stat label={t('Tax collected', 'Jama Tax')} value={formatRs(summary.taxPaisa)} />
       <Stat label={t('Void bills', 'Void Bill')} value={String(summary.voidCount)} />
       <Stat label={t('Net cash', 'Bacha hua Cash')} value={formatRs(summary.netCashPaisa)} />
+      {summary.expectedCashPaisa < 0 ? (
+        <p className="col-span-2 rounded-2xl bg-amber-brand/25 p-3 text-sm font-semibold lg:col-span-4">
+          {t(
+            'Expected cash is negative because cash expenses today are more than cash taken today. Check the expense list and cash payments below. It does not mean the drawer must have negative cash.',
+            'Cash hona chahiye negative hai kyun ke aaj ke Cash kharchay aaj liye gaye Cash se zyada hain. Neeche kharchon ki list aur Cash payments check karein. Is ka matlab yeh nahi ke drawer mein negative Cash hona chahiye.',
+          )}
+        </p>
+      ) : null}
     </div>
   )
 }
@@ -173,8 +193,13 @@ function DayActions({
   const { t } = useLang()
   return (
     <>
+      {todayClose ? (
+        <p className="mt-4 rounded-2xl bg-deep p-4 font-bold text-cream">
+          {t('Day is closed and locked. Expenses and closing again are blocked until the day is reopened with a reason and PIN.', 'Din band aur lock hai. Jab tak wajah aur PIN se din dobara na khule, kharcha aur dobara band karna band hai.')}
+        </p>
+      ) : null}
       <div className="mt-4 grid gap-2 sm:grid-cols-3">
-        <GhostButton onClick={onAddExpense}>{t('Add expense', 'Kharcha likho')}</GhostButton>
+        <GhostButton disabled={Boolean(todayClose)} onClick={onAddExpense}>{t('Add expense', 'Kharcha likho')}</GhostButton>
         <GhostButton onClick={onOpenBills}>{t('Open bills', 'Khulay Bill')}</GhostButton>
         {todayClose ? (
           <GhostButton onClick={onReopenDay}>{t('Reopen day', 'Din dobara kholo')}</GhostButton>
@@ -199,6 +224,8 @@ function CloseDaySheet({
   counted,
   onCountedChange,
   variance,
+  openBillCount,
+  kitchenCount,
   onClose,
   onCloseWithPin,
 }: Readonly<{
@@ -206,10 +233,16 @@ function CloseDaySheet({
   counted: string
   onCountedChange: (counted: string) => void
   variance: number
+  openBillCount: number
+  kitchenCount: number
   onClose: () => void
   onCloseWithPin: () => void
 }>) {
   const { t } = useLang()
+  const [acknowledged, setAcknowledged] = useState(false)
+  const countedNumber = counted.trim() === '' ? null : Number(counted)
+  const countedValid = countedNumber !== null && Number.isFinite(countedNumber) && countedNumber >= 0
+  const hasWarnings = openBillCount > 0 || kitchenCount > 0
   const varianceClass = variance === 0 ? 'text-mez' : 'text-chili'
   return (
     <Sheet title={t('Close the day', 'Din band karo')} onClose={onClose}>
@@ -222,12 +255,29 @@ function CloseDaySheet({
           <input className={inputClass} inputMode="decimal" value={counted} onChange={(e) => onCountedChange(e.target.value)} />
         </Field>
       </div>
-      {counted ? (
+      {hasWarnings ? (
+        <div className="mt-3 rounded-2xl bg-amber-brand/25 p-3 text-sm font-semibold">
+          <p>
+            {t(
+              `Warning before closing: ${openBillCount} open bills and ${kitchenCount} kitchen items are still not served. Closing locks today.`,
+              `Band karne se pehle khabardar: ${openBillCount} khulay Bill aur ${kitchenCount} Kitchen item abhi diye nahi gaye. Band karne se aaj lock ho jayega.`,
+            )}
+          </p>
+          <label className="mt-2 flex min-h-12 items-center gap-3 font-bold">
+            <input type="checkbox" className="h-5 w-5" checked={acknowledged} onChange={(e) => setAcknowledged(e.target.checked)} />
+            {t('I checked open bills and kitchen, close anyway', 'Mene khulay Bill aur Kitchen check kar liye, phir bhi band karo')}
+          </label>
+        </div>
+      ) : null}
+      {counted.trim() !== '' && !countedValid ? (
+        <p className="mt-3 text-sm font-semibold text-chili">{t('Counted cash must be zero or more, in Rs.', 'Gina gaya Cash zero ya zyada hona chahiye, Rs mein.')}</p>
+      ) : null}
+      {countedValid ? (
         <p className={`mt-3 text-base font-extrabold ${varianceClass}`}>
           {varianceText(variance, t)}
         </p>
       ) : null}
-      <PrimaryButton className="mt-4 w-full" disabled={!counted} onClick={onCloseWithPin}>
+      <PrimaryButton className="mt-4 w-full" disabled={!countedValid || (hasWarnings && !acknowledged)} onClick={onCloseWithPin}>
         {t('Close with PIN', 'PIN se din band karo')}
       </PrimaryButton>
     </Sheet>
@@ -262,22 +312,27 @@ function ReopenDaySheet({
 
 export default function Hisaab({ nav }: Readonly<{ nav: Nav }>) {
   const { t } = useLang()
-  const { state, staff, update, audit, pendingCount, online, syncMode, syncNow } = useStore()
+  const { state, staff, update, pendingCount, online, syncMode, syncNow } = useStore()
   const [expenseOpen, setExpenseOpen] = useState(false)
   const [closeOpen, setCloseOpen] = useState(false)
   const [counted, setCounted] = useState('')
   const [pinForClose, setPinForClose] = useState(false)
   const [pinForReopen, setPinForReopen] = useState(false)
   const [reopenReason, setReopenReason] = useState('')
+  const [repayFor, setRepayFor] = useState<Payment | null>(null)
+  const [message, setMessage] = useState('')
 
   const summary = daySummary(state)
   const todayClose = state.dayCloses.find((c) => c.date === todayKey() && !c.reopenedAt)
   const staffName = (id: string) => state.staff.find((s) => s.id === id)?.name ?? t('Staff', 'Staff')
-  const auditToday = state.audit.filter((a) => a.at.slice(0, 10) === todayKey()).slice(0, 20)
+  const auditToday = state.audit.filter((a) => dateKey(a.at) === todayKey()).slice(0, 20)
   const countedPaisa = rupeesToPaisa(Number(counted) || 0)
   const variance = closingVariance(summary.expectedCashPaisa, countedPaisa)
 
   function closeDay(closedByName: string) {
+    if (todayClose) return
+    const countedNumber = Number(counted)
+    if (!Number.isFinite(countedNumber) || countedNumber < 0) return
     const close = {
       id: newId(),
       date: todayKey(),
@@ -290,30 +345,78 @@ export default function Hisaab({ nav }: Readonly<{ nav: Nav }>) {
       reopenedAt: null,
       reopenReason: '',
     }
+    const entry = {
+      id: newId(),
+      at: nowIso(),
+      byStaffId: staff?.id ?? 'system',
+      action: 'day-close',
+      detail: `Day closed by ${closedByName}, variance ${formatRs(variance)}`,
+      reason: '',
+    }
     update(
       (draft) => {
         draft.dayCloses = [close, ...draft.dayCloses]
+        draft.audit = [entry, ...draft.audit].slice(0, 1000)
       },
       { entity: 'day_closes', entityId: close.id, op: 'append', payload: close },
     )
-    audit('day-close', `Day closed by ${closedByName}, variance ${formatRs(variance)}`)
     setPinForClose(false)
     setCloseOpen(false)
+    setMessage(t('Day closed and locked.', 'Din band aur lock ho gaya.'))
   }
 
   function reopenDay(name: string) {
     if (!todayClose) return
-    update((draft) => {
-      const close = draft.dayCloses.find((c) => c.id === todayClose.id)
-      if (close) {
-        close.reopenedBy = staff?.id ?? 'system'
-        close.reopenedAt = nowIso()
-        close.reopenReason = reopenReason.trim()
-      }
-    })
-    audit('day-reopen', `Day reopened by ${name}`, reopenReason.trim())
+    const entry = {
+      id: newId(),
+      at: nowIso(),
+      byStaffId: staff?.id ?? 'system',
+      action: 'day-reopen',
+      detail: `Day reopened by ${name}`,
+      reason: reopenReason.trim(),
+    }
+    update(
+      (draft) => {
+        const close = draft.dayCloses.find((c) => c.id === todayClose.id)
+        if (close) {
+          close.reopenedBy = staff?.id ?? 'system'
+          close.reopenedAt = nowIso()
+          close.reopenReason = reopenReason.trim()
+        }
+        draft.audit = [entry, ...draft.audit].slice(0, 1000)
+      },
+      { entity: 'day_closes', entityId: todayClose.id, op: 'upsert', payload: { id: todayClose.id, reopenedAt: nowIso() } },
+    )
     setPinForReopen(false)
+    setMessage(t('Day reopened. Expenses and closing are open again.', 'Din dobara khul gaya. Kharcha aur band karna phir khul gaya hai.'))
   }
+
+  if (staff && staff.role !== 'owner' && staff.role !== 'manager') {
+    return (
+      <div className="mx-auto max-w-3xl px-4 pt-6">
+        <section className="rounded-3xl bg-white p-5 shadow-sm">
+          <h2 className="font-display text-2xl font-extrabold text-deep">{t('Hisaab is for owner and manager', 'Hisaab Malik aur manager ke liye hai')}</h2>
+          <p className="mt-2 text-sm text-muted-brand">{t('Counter, waiter, and kitchen cannot see day money or close the day.', 'Counter, waiter aur Kitchen din ke paisay nahi dekh sakte aur din band nahi kar sakte.')}</p>
+          <GhostButton className="mt-4" onClick={() => nav.go('orders')}>{t('Go to Orders', 'Orders par jao')}</GhostButton>
+        </section>
+      </div>
+    )
+  }
+
+  const todayExpenses = state.expenses.filter((e) => dateKey(e.createdAt) === todayKey())
+  const udhaarRows = state.payments
+    .filter((pay) => pay.method === 'udhaar' && pay.kind === 'payment')
+    .map((pay) => {
+      const repaid = state.payments
+        .filter((other) => other.kind === 'correction' && other.linkedPaymentId === pay.id)
+        .reduce((sum, other) => sum + other.amountPaisa, 0)
+      return { payment: pay, outstanding: pay.amountPaisa - repaid }
+    })
+    .filter((row) => row.outstanding > 0)
+  const openBillCount = state.orders.filter((o) => o.status === 'open' || o.status === 'held' || o.status === 'billed').length
+  const kitchenCount = state.orders
+    .filter((o) => o.status !== 'void')
+    .reduce((sum, o) => sum + o.lines.filter((l) => l.sentAt && l.kitchenStatus !== 'served' && l.kitchenStatus !== 'cancelled').length, 0)
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 pb-28 pt-4 lg:pb-8">
@@ -337,13 +440,29 @@ export default function Hisaab({ nav }: Readonly<{ nav: Nav }>) {
         onReopenDay={() => setPinForReopen(true)}
         onCloseDay={() => setCloseOpen(true)}
       />
-      {expenseOpen ? <ExpenseSheet onClose={() => setExpenseOpen(false)} /> : null}
+      {message ? <p className="mt-3 rounded-xl bg-mez/10 p-3 text-sm font-semibold text-mez">{message}</p> : null}
+      <ExpenseList expenses={todayExpenses} />
+      <UdhaarList rows={udhaarRows} locked={Boolean(todayClose)} onRepay={setRepayFor} />
+      {expenseOpen && !todayClose ? <ExpenseSheet onClose={() => setExpenseOpen(false)} onSaved={() => setMessage(t('Expense saved. It is in the list below.', 'Kharcha save ho gaya. Woh neeche list mein hai.'))} /> : null}
+      {repayFor && !todayClose ? (
+        <RepaySheet
+          payment={repayFor}
+          outstanding={udhaarRows.find((row) => row.payment.id === repayFor.id)?.outstanding ?? 0}
+          onClose={() => setRepayFor(null)}
+          onSaved={() => {
+            setRepayFor(null)
+            setMessage(t('Khata repayment saved.', 'Khata ki wapsi save ho gayi.'))
+          }}
+        />
+      ) : null}
       {closeOpen ? (
         <CloseDaySheet
           expectedCashPaisa={summary.expectedCashPaisa}
           counted={counted}
           onCountedChange={setCounted}
           variance={variance}
+          openBillCount={openBillCount}
+          kitchenCount={kitchenCount}
           onClose={() => setCloseOpen(false)}
           onCloseWithPin={() => setPinForClose(true)}
         />
@@ -370,12 +489,144 @@ function Stat({ label, value }: Readonly<{ label: string; value: string }>) {
   )
 }
 
-function ExpenseSheet({ onClose }: Readonly<{ onClose: () => void }>) {
+function ExpenseList({ expenses }: Readonly<{ expenses: ReturnType<typeof useStore>['state']['expenses'] }>) {
+  const { t } = useLang()
+  return (
+    <section className="mt-4 rounded-3xl bg-white p-5 shadow-sm">
+      <h3 className="font-display text-lg font-extrabold text-deep">{t('Expenses today', 'Aaj ke kharchay')}</h3>
+      {expenses.length ? (
+        <ul className="mt-2 space-y-1 text-sm">
+          {expenses.map((expense) => (
+            <li key={expense.id} className="flex justify-between gap-2">
+              <span>
+                {expenseCategoryLabel(t, expense.category)}, {methodLabel(t, expense.method ?? 'cash')}
+                {expense.note ? `, ${expense.note}` : ''}
+              </span>
+              <span className="money font-semibold">{formatRs(expense.amountPaisa)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-1 text-sm text-muted-brand">{t('No expenses saved today yet.', 'Aaj abhi koi kharcha save nahi hua.')}</p>
+      )}
+    </section>
+  )
+}
+
+function UdhaarList(
+  props: Readonly<{
+    rows: { payment: Payment; outstanding: number }[]
+    locked: boolean
+    onRepay: (payment: Payment) => void
+  }>,
+) {
+  const { t } = useLang()
+  return (
+    <section className="mt-4 rounded-3xl bg-white p-5 shadow-sm">
+      <h3 className="font-display text-lg font-extrabold text-deep">{t('Khata, udhaar still to collect', 'Khata, lena baaki Udhaar')}</h3>
+      {props.rows.length ? (
+        <ul className="mt-2 space-y-2 text-sm">
+          {props.rows.map(({ payment, outstanding }) => (
+            <li key={payment.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-cream p-3">
+              <span className="font-semibold">
+                {payment.customerName || t('Customer', 'Customer')}, <span className="money">{formatRs(outstanding)}</span>{' '}
+                <span className="text-muted-brand">({new Date(payment.createdAt).toLocaleDateString('en-PK')})</span>
+              </span>
+              <GhostButton disabled={props.locked} onClick={() => props.onRepay(payment)}>
+                {t('Record repayment', 'Wapsi likho')}
+              </GhostButton>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-1 text-sm text-muted-brand">{t('No udhaar is outstanding.', 'Koi Udhaar lena baaki nahi hai.')}</p>
+      )}
+      {props.locked && props.rows.length ? (
+        <p className="mt-2 text-xs font-semibold text-muted-brand">{t('Day is closed, reopen it before recording repayment.', 'Din band hai, wapsi likhne se pehle din dobara kholo.')}</p>
+      ) : null}
+    </section>
+  )
+}
+
+function RepaySheet(
+  props: Readonly<{ payment: Payment; outstanding: number; onClose: () => void; onSaved: () => void }>,
+) {
+  const { t } = useLang()
+  const { staff, update } = useStore()
+  const [amount, setAmount] = useState(String(props.outstanding / 100))
+  const [method, setMethod] = useState<PaymentMethod>('cash')
+  const [error, setError] = useState('')
+  return (
+    <Sheet title={t('Khata repayment', 'Khata ki wapsi')} onClose={props.onClose}>
+      <p className="mb-3 text-sm text-muted-brand">
+        {props.payment.customerName}, {t('still to collect', 'lena baaki hai')} <span className="money font-bold text-ink">{formatRs(props.outstanding)}</span>
+      </p>
+      <div className="mb-3 flex flex-wrap gap-2">
+        {(['cash', 'card', 'jazzcash', 'easypaisa', 'raast'] as PaymentMethod[]).map((m) => (
+          <Chip key={m} active={method === m} onClick={() => setMethod(m)}>{methodLabel(t, m)}</Chip>
+        ))}
+      </div>
+      <Field label={t('Repayment amount in Rs', 'Wapsi ki raqam Rs mein')}>
+        <input className={inputClass} inputMode="decimal" value={amount} onChange={(e) => { setAmount(e.target.value); setError('') }} />
+      </Field>
+      {error ? <p className="mt-2 text-sm font-semibold text-chili">{error}</p> : null}
+      <PrimaryButton
+        className="mt-4 w-full"
+        onClick={() => {
+          const amountNumber = Number(amount)
+          if (!Number.isFinite(amountNumber) || amountNumber <= 0) {
+            setError(t('Write a correct repayment amount in Rs.', 'Wapsi ki sahi raqam Rs mein likho.'))
+            return
+          }
+          const amountPaisa = rupeesToPaisa(amountNumber)
+          if (amountPaisa > props.outstanding) {
+            setError(t('Repayment cannot be more than the udhaar still to collect.', 'Wapsi lena baaki Udhaar se zyada nahi ho sakti.'))
+            return
+          }
+          const repayment: Payment = {
+            id: newId(),
+            orderId: props.payment.orderId,
+            method,
+            amountPaisa,
+            tenderedPaisa: amountPaisa,
+            customerName: props.payment.customerName,
+            kind: 'correction',
+            linkedPaymentId: props.payment.id,
+            createdAt: nowIso(),
+            createdBy: staff?.id ?? 'system',
+          }
+          const entry = {
+            id: newId(),
+            at: nowIso(),
+            byStaffId: staff?.id ?? 'system',
+            action: 'khata-repayment',
+            detail: `${props.payment.customerName} repaid ${formatRs(amountPaisa)} by ${method}`,
+            reason: '',
+          }
+          update(
+            (draft) => {
+              draft.payments = [repayment, ...draft.payments]
+              draft.audit = [entry, ...draft.audit].slice(0, 1000)
+            },
+            { entity: 'payments', entityId: repayment.id, op: 'append', payload: repayment },
+          )
+          props.onSaved()
+        }}
+      >
+        {t('Save repayment', 'Wapsi save karo')}
+      </PrimaryButton>
+    </Sheet>
+  )
+}
+
+function ExpenseSheet({ onClose, onSaved }: Readonly<{ onClose: () => void; onSaved: () => void }>) {
   const { t } = useLang()
   const { staff, update } = useStore()
   const [category, setCategory] = useState(EXPENSE_CATEGORIES[0])
   const [amount, setAmount] = useState('')
   const [note, setNote] = useState('')
+  const [method, setMethod] = useState<PaymentMethod>('cash')
+  const [error, setError] = useState('')
   return (
     <Sheet title={t('Add expense', 'Kharcha likho')} onClose={onClose}>
       <div className="grid gap-3">
@@ -386,21 +637,36 @@ function ExpenseSheet({ onClose }: Readonly<{ onClose: () => void }>) {
             ))}
           </select>
         </Field>
+        <div>
+          <p className="mb-2 text-sm font-bold">{t('Paid by', 'Kis se diya')}</p>
+          <div className="flex flex-wrap gap-2">
+            <Chip active={method === 'cash'} onClick={() => setMethod('cash')}>{t('Cash', 'Cash')}</Chip>
+            {(['card', 'jazzcash', 'easypaisa', 'raast'] as PaymentMethod[]).map((m) => (
+              <Chip key={m} active={method === m} onClick={() => setMethod(m)}>{methodLabel(t, m)}</Chip>
+            ))}
+          </div>
+        </div>
         <Field label={t('Amount in Rs', 'Raqam Rs mein')}>
-          <input className={inputClass} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          <input className={inputClass} inputMode="decimal" value={amount} onChange={(e) => { setAmount(e.target.value); setError('') }} />
         </Field>
         <Field label={t('Note', 'Note')}>
           <input className={inputClass} value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
       </div>
+      {error ? <p className="mt-2 text-sm font-semibold text-chili">{error}</p> : null}
       <PrimaryButton
         className="mt-4 w-full"
-        disabled={!amount || Number(amount) <= 0}
         onClick={() => {
+          const amountNumber = Number(amount)
+          if (!Number.isFinite(amountNumber) || amountNumber <= 0) {
+            setError(t('Write a correct expense amount in Rs, more than zero.', 'Kharchay ki sahi raqam Rs mein likho, zero se zyada.'))
+            return
+          }
           const expense = {
             id: newId(),
             category,
-            amountPaisa: rupeesToPaisa(Number(amount)),
+            amountPaisa: rupeesToPaisa(amountNumber),
+            method,
             note: note.trim(),
             createdAt: nowIso(),
             createdBy: staff?.id ?? 'system',
@@ -411,6 +677,7 @@ function ExpenseSheet({ onClose }: Readonly<{ onClose: () => void }>) {
             },
             { entity: 'expenses', entityId: expense.id, op: 'append', payload: expense },
           )
+          onSaved()
           onClose()
         }}
       >

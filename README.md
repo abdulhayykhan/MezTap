@@ -8,7 +8,7 @@ MezTap is a mobile-first POS and restaurant operating system for small cafes and
 
 ## Status
 
-Phase 1 product built in [`app/`](app/README.md) on 22 December 2026, not yet pilot tested. The real app is React, TypeScript, Vite, Tailwind, installable PWA, offline-first with IndexedDB and outbox, sync adapter local-only now and Supabase-ready. It covers setup wizard with menu photo extraction interface plus manual and bulk entry with owner confirmation of every row, counter POS, tables, kitchen KDS by station with KOT print, waiter flow, billing and payments including JazzCash, Easypaisa, split, partial, and udhaar, receipt print and WhatsApp share, owner dashboard and Hisaab with day closing, menu management with versioned prices, staff and settings, data export, and clearly labelled demo outlet mode with seed menu for testing and pitch videos.
+Phase 1 product built in [`app/`](app/README.md) on 22 December 2026 and live at [meztap.vercel.app](https://meztap.vercel.app), not yet pilot tested. The real app is React, TypeScript, Vite, Tailwind, installable PWA, offline-first with IndexedDB and outbox, sync adapter local-only now and Supabase-ready. It covers setup wizard with menu photo extraction interface plus manual and bulk entry with owner confirmation of every row, counter POS, tables, kitchen KDS by station with KOT print, waiter flow, billing and payments including JazzCash, Easypaisa, split, partial, and udhaar, receipt print and WhatsApp share, owner dashboard and Hisaab with day closing, menu management with versioned prices, staff and settings, data export, and clearly labelled demo outlet mode with seed menu for testing and pitch videos.
 
 Validation now runs alongside the build on the real app: owner conversations, waiter timing, owner demo, menu extraction test, and pilot use `app/` and demo outlet mode where suitable. Gates and kill criteria stay in force. No outlet is charged until pilot gates pass and the service is dependable. Name clearance checks are recorded in the Brand Guide, trademark search is pending, and no money has been spent on the name.
 
@@ -39,14 +39,14 @@ Proper documentation is a product requirement. Every feature, screen, workflow, 
 | [Changelog](docs/CHANGELOG.md) | Phase 1 build entry, 22 December 2026 |
 | Privacy | Planned, lawyer review before charging |
 | Terms | Planned, lawyer review before charging |
-| Testing | Planned |
+| [Testing](docs/TESTING.md) | End-to-end checklist and results, 22 December 2026 |
 | Support | Planned |
 
 ## Prototype
 
 The clickable prototype in `prototype/` is design reference only. It is not the real app, it receives no deployment or testing effort, and validation does not run on it. Waiter timing, owner demo, menu extraction test, and pilot run on the real app in `app/`, using demo outlet mode where suitable. See Decisions D-18 to D-20.
 
-Deployment stays free for now: free pilot on Vercel Hobby, portable static PWA frontend with Supabase backend, re-evaluated before charging customers. See Decisions D-17.
+Deployment stays free for now: free pilot on Vercel Hobby at [meztap.vercel.app](https://meztap.vercel.app), portable static PWA frontend with Supabase backend, re-evaluated before charging customers. See Decisions D-17.
 
 ## Author
 

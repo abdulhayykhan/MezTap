@@ -198,7 +198,7 @@ Requirements are numbered for traceability into FEATURES.md and TESTING.md when 
 - NFR-05: Staff PINs are hashed, never stored in plain text, and PIN attempts are rate limited.
 - NFR-06: Daily automatic backup and one-tap data export for the owner. The outlet data belongs to the outlet.
 - NFR-07: Print failure never blocks billing. The bill is saved first and printing can be retried.
-- NFR-08: Product copy is simple English with clear icons by default. A Roman Urdu label toggle is an open decision, section 12.
+- NFR-08: Product copy is Roman Urdu by default with clear icons and an English toggle, decided 22 December 2026, see Decisions D-21. Documentation stays English.
 - NFR-09: Honest infrastructure constraint: free tiers can pause under quota. That is acceptable for a pilot with a handful of outlets and unacceptable for paying customers at scale. Paid infrastructure is budgeted from subscription revenue before public launch, and no outlet is charged until the service is dependable.
 
 ## 10. Acceptance criteria
@@ -223,7 +223,7 @@ Explicitly not in Phase 1: inventory, recipes, supplier purchases, Foodpanda int
 These need an explicit decision before the related work starts. They are tracked in [Decisions](DECISIONS.md).
 
 1. Domain purchase, if a clean domain is verified available. No spending without approval.
-2. Roman Urdu in-app label toggle. Project copy is English by default.
+2. Language: decided 22 December 2026, Roman Urdu default with English toggle, see Decisions D-21.
 3. Pilot outlets: 5 candidate cafes or fast food outlets with warm introductions.
 4. Printer priority, Bluetooth thermal first or LAN first, decided from pilot outlet hardware.
 5. Pricing final check: Rs 999 Counter is a hypothesis until 10 owners react to it.

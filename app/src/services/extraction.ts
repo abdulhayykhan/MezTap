@@ -1,3 +1,5 @@
+import { newId } from '../lib/ids'
+
 /**
  * Menu photo extraction provider interface.
  * Without a configured endpoint there is no AI extraction and the app says
@@ -37,18 +39,9 @@ class HttpVisionProvider implements ExtractionProvider {
     form.append('menu', file)
     const response = await fetch(this.endpoint, { method: 'POST', body: form })
     if (!response.ok) throw new Error('Menu photo could not be read. Check the photo and try again, or add items by typing.')
-    const data = (await response.json()) as { category?: string; name?: string; priceRupees?: number; confidence?: number }[]
+    const data: unknown = await response.json()
     if (!Array.isArray(data)) throw new Error('Menu photo reading returned an unexpected result.')
-    return data
-      .filter((row) => row.name)
-      .map((row, index) => ({
-        id: `extracted-${index}`,
-        category: row.category?.trim() || 'Menu',
-        name: String(row.name).trim(),
-        priceRupees: Math.max(0, Math.round(Number(row.priceRupees) || 0)),
-        confidence: typeof row.confidence === 'number' ? row.confidence : 0.5,
-        confirmed: false,
-      }))
+    return normalizeExtractedRows(data)
   }
 }
 
@@ -61,72 +54,201 @@ function isDigit(char: string): boolean {
   return char >= '0' && char <= '9'
 }
 
-function isSeparator(char: string): boolean {
-  return char === ',' || char === ' ' || char === '\t' || char === '\r' || char === '\f' || char === '\v'
+const SEPARATORS = new Set([' ', '\t', '\r', '\f', '\v', ',', '-', ':', ';', '.'])
+const BULLETS = new Set(['-', '*', '>', '•', '·'])
+
+/** Clean an item or category name: collapse spaces, drop bullets and edge separators. */
+export function cleanMenuName(value: string): string {
+  let name = value.replace(/\s+/g, ' ').trim()
+  while (name.length > 0 && (BULLETS.has(name[0]) || SEPARATORS.has(name[0]))) {
+    name = name.slice(1).trimStart()
+  }
+  let end = name.length
+  while (end > 0 && SEPARATORS.has(name[end - 1])) end -= 1
+  return name.slice(0, end).trim()
 }
 
-function stripTrailingSeparators(value: string): string {
+function normalizeCategory(value: unknown): string {
+  if (typeof value !== 'string') return 'Menu'
+  const category = cleanMenuName(value)
+  return category.length > 0 ? category : 'Menu'
+}
+
+/** Confidence clamps to 0 to 1. Missing or NaN confidence counts as 0.5. */
+export function normalizeConfidence(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 0.5
+  return Math.min(1, Math.max(0, value))
+}
+
+/**
+ * Parse a price value from a provider row. Numbers keep their paisa
+ * decimals. Strings may carry thousands separators, an Rs or PKR prefix,
+ * and a trailing /- marker. Anything unusable counts as zero.
+ */
+export function parsePriceValue(value: unknown): number {
+  if (typeof value === 'number') return Number.isFinite(value) ? Math.max(0, value) : 0
+  if (typeof value !== 'string') return 0
+  let text = value.trim()
+  if (text.endsWith('/-')) text = text.slice(0, -2).trim()
+  const lower = text.toLowerCase()
+  for (const prefix of ['rs.', 'rs', 'pkr']) {
+    if (lower.startsWith(prefix)) {
+      text = text.slice(prefix.length).trim()
+      break
+    }
+  }
+  const cleaned = text.replaceAll(',', '')
+  if (!/^\d+(\.\d+)?$/.test(cleaned)) return 0
+  const parsed = Number(cleaned)
+  return Number.isFinite(parsed) ? Math.max(0, parsed) : 0
+}
+
+/**
+ * Normalize raw provider rows into safe extracted rows. Non-object rows
+ * and rows without a usable string name are dropped. Every row gets a
+ * unique id. Category, price, and confidence are made safe as above.
+ */
+export function normalizeExtractedRows(data: unknown): ExtractedRow[] {
+  if (!Array.isArray(data)) return []
+  const rows: ExtractedRow[] = []
+  for (const entry of data) {
+    if (!entry || typeof entry !== 'object') continue
+    const row = entry as Record<string, unknown>
+    if (typeof row.name !== 'string') continue
+    const name = cleanMenuName(row.name)
+    if (name.length === 0) continue
+    rows.push({
+      id: newId(),
+      category: normalizeCategory(row.category),
+      name,
+      priceRupees: parsePriceValue(row.priceRupees ?? row.price),
+      confidence: normalizeConfidence(row.confidence),
+      confirmed: false,
+    })
+  }
+  return rows
+}
+
+function stripTrailingChars(value: string, chars: Set<string>): string {
   let end = value.length
-  while (end > 0 && isSeparator(value[end - 1])) end -= 1
+  while (end > 0 && chars.has(value[end - 1])) end -= 1
   return value.slice(0, end)
+}
+
+const SPACE_AND_COMMA = new Set([' ', '\t', '\r', '\f', '\v', ','])
+
+/** Validate a trailing price token like 450, 1,250, or 1,250.50. */
+function parsePriceToken(token: string): number | null {
+  if (token.length === 0 || !isDigit(token[0]) || !isDigit(token[token.length - 1])) return null
+  const dotIndex = token.indexOf('.')
+  if (dotIndex !== token.lastIndexOf('.')) return null
+  const integerPart = dotIndex === -1 ? token : token.slice(0, dotIndex)
+  const decimalPart = dotIndex === -1 ? '' : token.slice(dotIndex + 1)
+  if (decimalPart.length > 0 && ![...decimalPart].every(isDigit)) return null
+  for (let i = 0; i < integerPart.length; i += 1) {
+    const char = integerPart[i]
+    if (isDigit(char)) continue
+    const commaBetweenDigits =
+      char === ',' && i > 0 && i < integerPart.length - 1 && isDigit(integerPart[i - 1]) && isDigit(integerPart[i + 1])
+    if (!commaBetweenDigits) return null
+  }
+  const value = Number(token.replaceAll(',', ''))
+  return Number.isFinite(value) ? value : null
+}
+
+function currencySuffixLength(core: string): number {
+  const lower = core.toLowerCase()
+  if (lower.endsWith('rs.')) return 3
+  if (lower.endsWith('pkr')) return 3
+  if (lower.endsWith('rs')) return 2
+  return 0
 }
 
 /**
  * Split a trailing price off a menu line without a backtracking regex.
- * Accepts forms like "Zinger Burger, 450", "Chai 100", "Burger Rs 450"
- * and "Burger Rs. 450.50". Returns null when there is no trailing price.
+ * Accepts "Zinger Burger, 450", "Chai 100", "Family Deal 1,250",
+ * "Burger Rs.450", "Burger Rs 450.50", and "Chai 250/-". Decimal paisa
+ * is preserved. Returns null when there is no trailing price, when the
+ * price is glued to the name ("Burger450"), or when no name remains.
  */
 function splitTrailingPrice(line: string): { name: string; priceRupees: number } | null {
-  let numberStart = line.length
-  while (numberStart > 0 && isDigit(line[numberStart - 1])) numberStart -= 1
-  if (numberStart === line.length) return null
-  if (numberStart > 1 && line[numberStart - 1] === '.' && isDigit(line[numberStart - 2])) {
-    let integerStart = numberStart - 1
-    while (integerStart > 0 && isDigit(line[integerStart - 1])) integerStart -= 1
-    numberStart = integerStart
-  } else if (numberStart > 0 && line[numberStart - 1] === '.') {
-    return null
+  let text = line.trim()
+  if (text.endsWith('/-')) text = text.slice(0, -2).trimEnd()
+  let numberStart = text.length
+  while (numberStart > 0) {
+    const char = text[numberStart - 1]
+    if (!isDigit(char) && char !== ',' && char !== '.') break
+    numberStart -= 1
   }
-  if (numberStart === 0) return null
+  if (numberStart === text.length || numberStart === 0) return null
+  // In "Rs.450" the scan eats the currency dot into the token. Give it
+  // back to the prefix so the currency suffix check can see "Rs.".
+  if (text[numberStart] === '.' && text.slice(0, numberStart).toLowerCase().endsWith('rs')) {
+    numberStart += 1
+  }
+  const priceRupees = parsePriceToken(text.slice(numberStart))
+  if (priceRupees === null) return null
 
-  const prefix = line.slice(0, numberStart)
-  const core = stripTrailingSeparators(prefix)
-  const hadSeparator = core.length < prefix.length
-  const lowerCore = core.toLowerCase()
-  let currencyLength = 0
-  if (lowerCore.endsWith('rs.')) currencyLength = 3
-  else if (lowerCore.endsWith('rs')) currencyLength = 2
+  const prefix = text.slice(0, numberStart)
+  const core = stripTrailingChars(prefix, SPACE_AND_COMMA)
+  const currencyLength = currencySuffixLength(core)
+  let nameRaw: string
   if (currencyLength > 0) {
     const beforeCurrency = core.slice(0, core.length - currencyLength)
-    if (beforeCurrency.length > 0 && isSeparator(beforeCurrency[beforeCurrency.length - 1])) {
-      return { name: stripTrailingSeparators(beforeCurrency), priceRupees: Math.round(Number(line.slice(numberStart))) }
-    }
-    if (!hadSeparator) return null
-  } else if (!hadSeparator) {
-    return null
+    const separated =
+      beforeCurrency.length > 0 && SEPARATORS.has(beforeCurrency[beforeCurrency.length - 1])
+    if (!separated) return null
+    nameRaw = beforeCurrency
+  } else {
+    const separated = prefix.length > 0 && SEPARATORS.has(prefix[prefix.length - 1])
+    if (!separated) return null
+    nameRaw = prefix
   }
-  return { name: core, priceRupees: Math.round(Number(line.slice(numberStart))) }
+  const name = cleanMenuName(nameRaw)
+  if (name.length === 0 || /^\d+$/.test(name)) return null
+  return { name, priceRupees }
 }
 
-/** Parse a pasted menu list. One item per line: Name, 450 or Name 450. */
+function isPriceOnlyLine(line: string): boolean {
+  let text = line.trim()
+  if (text.endsWith('/-')) text = text.slice(0, -2).trim()
+  const lower = text.toLowerCase()
+  for (const prefix of ['rs.', 'rs', 'pkr']) {
+    if (lower.startsWith(prefix)) {
+      text = text.slice(prefix.length).trim()
+      break
+    }
+  }
+  return text.length > 0 && /^[\d,]+(\.\d+)?$/.test(text)
+}
+
+/**
+ * Parse a pasted menu list. One item per line: Name, 450 or Name 450.
+ * Lines without a price keep price zero and low confidence for the owner
+ * to fix. Price-only lines are dropped. Every row gets a unique id.
+ */
 export function parseBulkMenu(text: string, defaultCategory: string): ExtractedRow[] {
-  return text
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line, index) => {
-      const parsed = splitTrailingPrice(line)
-      if (parsed) {
-        return {
-          id: `bulk-${index}`,
-          category: defaultCategory,
-          name: parsed.name,
-          priceRupees: parsed.priceRupees,
-          confidence: 1,
-          confirmed: false,
-        }
-      }
-      return { id: `bulk-${index}`, category: defaultCategory, name: line, priceRupees: 0, confidence: 0.4, confirmed: false }
-    })
-    .filter((row) => row.name.length > 0)
+  if (typeof text !== 'string') return []
+  const category = normalizeCategory(defaultCategory)
+  const rows: ExtractedRow[] = []
+  for (const rawLine of text.split('\n')) {
+    const line = rawLine.trim()
+    if (!line || isPriceOnlyLine(line)) continue
+    const parsed = splitTrailingPrice(line)
+    if (parsed) {
+      rows.push({
+        id: newId(),
+        category,
+        name: parsed.name,
+        priceRupees: parsed.priceRupees,
+        confidence: 1,
+        confirmed: false,
+      })
+    } else {
+      const name = cleanMenuName(line)
+      if (name.length === 0) continue
+      rows.push({ id: newId(), category, name, priceRupees: 0, confidence: 0.4, confirmed: false })
+    }
+  }
+  return rows
 }

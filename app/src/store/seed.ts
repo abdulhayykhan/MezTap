@@ -23,6 +23,7 @@ export function emptyOutlet(): Outlet {
 
 export function emptyState(): AppState {
   return {
+    isDemo: false,
     setupComplete: false,
     setupStep: 0,
     outlet: emptyOutlet(),
@@ -55,6 +56,11 @@ const MODIFIERS = [
   { name: 'Extra sauce', rupees: 50 },
 ]
 
+/** Cheese and spice modifiers only fit burger, roll, and sandwich items. */
+function kitchenModifiers(): MenuItem['modifiers'] {
+  return MODIFIERS.map((m) => ({ id: newId(), name: m.name, priceDeltaPaisa: rupeesToPaisa(m.rupees) }))
+}
+
 function item(categoryId: string, name: string, rupees: number, station: MenuItem['station'], extra?: Partial<MenuItem>): MenuItem {
   return {
     id: newId(),
@@ -65,7 +71,7 @@ function item(categoryId: string, name: string, rupees: number, station: MenuIte
     available: true,
     version: 1,
     variants: [],
-    modifiers: station === 'kitchen' ? MODIFIERS.map((m) => ({ id: newId(), name: m.name, priceDeltaPaisa: rupeesToPaisa(m.rupees) })) : [],
+    modifiers: [],
     isDeal: false,
     dealNote: '',
     ...extra,
@@ -88,20 +94,21 @@ export async function demoState(): Promise<AppState> {
     item(deals.id, 'Student Deal', 499, 'kitchen', { isDeal: true, dealNote: 'Zinger, fries, cold drink' }),
     item(deals.id, 'Family Deal', 1499, 'kitchen', { isDeal: true, dealNote: '4 zingers, 2 fries, 1.5L drink' }),
     item(burgers.id, 'Zinger Burger', 450, 'kitchen', {
+      modifiers: kitchenModifiers(),
       variants: [
         { id: newId(), name: 'Regular', priceDeltaPaisa: 0 },
         { id: newId(), name: 'Cheese', priceDeltaPaisa: rupeesToPaisa(70) },
         { id: newId(), name: 'Double', priceDeltaPaisa: rupeesToPaisa(220) },
       ],
     }),
-    item(burgers.id, 'Chicken Roll', 320, 'kitchen'),
+    item(burgers.id, 'Chicken Roll', 320, 'kitchen', { modifiers: kitchenModifiers() }),
     item(burgers.id, 'Masala Fries', 250, 'kitchen', {
       variants: [
         { id: newId(), name: 'Regular', priceDeltaPaisa: 0 },
         { id: newId(), name: 'Large', priceDeltaPaisa: rupeesToPaisa(120) },
       ],
     }),
-    item(burgers.id, 'Club Sandwich', 420, 'kitchen'),
+    item(burgers.id, 'Club Sandwich', 420, 'kitchen', { modifiers: kitchenModifiers() }),
     item(desi.id, 'Chicken Biryani', 350, 'kitchen', {
       variants: [
         { id: newId(), name: 'Single', priceDeltaPaisa: 0 },
@@ -119,6 +126,7 @@ export async function demoState(): Promise<AppState> {
   ]
 
   const state = emptyState()
+  state.isDemo = true
   state.setupComplete = true
   state.outlet = { ...emptyOutlet(), name: 'Demo Cafe', city: 'Karachi', phone: '0300 0000000' }
   state.staff = [

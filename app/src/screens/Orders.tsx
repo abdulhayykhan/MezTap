@@ -9,7 +9,7 @@ import { openOrderForTable } from '../lib/orders'
 import { useLang } from '../lib/i18n'
 
 export interface Nav {
-  go: (view: string, orderId?: string) => void
+  go: (view: string, orderId?: string, tableId?: string) => void
 }
 
 type StoreState = ReturnType<typeof useStore>['state']
@@ -39,6 +39,8 @@ function blankOrder(state: StoreState, type: OrderType, tableId: string | null, 
     createdAt: nowIso(),
     createdBy: staffId,
     billedAt: null,
+    billedTotals: null,
+    voidedAt: null,
     voidReason: '',
     mergedFromTableIds: [],
     splitGroupId: null,
@@ -78,7 +80,7 @@ function applyAddLine(
   const existing = target.lines.find(
     (l) => !l.sentAt && l.itemId === itemId && l.variantName === variantName && JSON.stringify(l.modifiers) === JSON.stringify(modifiers) && l.note === note,
   )
-  if (existing) existing.qty += 1
+  if (existing) existing.qty += line.qty
   else target.lines.push(line)
   target.status = 'open'
 }
@@ -86,7 +88,7 @@ function applyAddLine(
 function applyQtyChange(orders: Order[], orderId: string, lineId: string, delta: number) {
   const target = orders.find((o) => o.id === orderId)
   const line = target?.lines.find((l) => l.id === lineId)
-  if (!target || !line) return
+  if (!target || !line || line.sentAt) return
   line.qty += delta
   if (line.qty <= 0) target.lines = target.lines.filter((l) => l.id !== lineId)
 }
@@ -108,9 +110,9 @@ function toggleHeldStatus(orders: Order[], orderId: string) {
   if (target) target.status = target.status === 'held' ? 'open' : 'held'
 }
 
-function applyOrderDiscount(orders: Order[], orderId: string, discount: DiscountInput, staffId: string, byName: string) {
+function applyOrderDiscount(orders: Order[], orderId: string, discount: DiscountInput, staffId: string, byName: string, managerApproved: boolean) {
   const target = orders.find((o) => o.id === orderId)
-  if (target) target.discount = { ...discount, byStaffId: staffId, reason: `Approved by ${byName}` }
+  if (target) target.discount = { ...discount, byStaffId: staffId, reason: managerApproved ? `Manager approved by ${byName}` : `Applied by ${byName}` }
 }
 
 function billTotalsFor(order: Order | undefined, outlet: StoreState['outlet']): BillTotals | null {
@@ -147,11 +149,20 @@ function orderTypeLabel(type: OrderType, t: Translate): string {
   return t('Phone / WhatsApp', 'Phone / WhatsApp')
 }
 
-export default function Orders({ nav, initialOrderId }: Readonly<{ nav: Nav; initialOrderId?: string }>) {
-  const { state, staff, update, audit } = useStore()
+export default function Orders({ nav, initialOrderId, initialTableId }: Readonly<{ nav: Nav; initialOrderId?: string; initialTableId?: string }>) {
+  const { state, staff, update } = useStore()
   const { t } = useLang()
-  const [type, setType] = useState<OrderType>('dine-in')
-  const [tableId, setTableId] = useState<string | null>(state.tables[0]?.id ?? null)
+  const initialOrder = initialOrderId ? state.orders.find((o) => o.id === initialOrderId) : undefined
+  const savedTableId = (() => {
+    try {
+      return sessionStorage.getItem('meztap-selected-table')
+    } catch {
+      return null
+    }
+  })()
+  const [type, setType] = useState<OrderType>(initialOrder?.type ?? 'dine-in')
+  const fallbackTableId = savedTableId && state.tables.some((tb) => tb.id === savedTableId) ? savedTableId : (state.tables[0]?.id ?? null)
+  const [tableId, setTableId] = useState<string | null>(initialOrder?.tableId ?? initialTableId ?? fallbackTableId)
   const [orderId, setOrderId] = useState<string | null>(initialOrderId ?? null)
   const [categoryId, setCategoryId] = useState<string>('all')
   const [search, setSearch] = useState('')
@@ -161,7 +172,15 @@ export default function Orders({ nav, initialOrderId }: Readonly<{ nav: Nav; ini
   const [pinForDiscount, setPinForDiscount] = useState(false)
   const [pendingDiscount, setPendingDiscount] = useState<DiscountInput | null>(null)
   const [sentMessage, setSentMessage] = useState('')
-  const [customer, setCustomer] = useState<CustomerDraft>({ name: '', phone: '', address: '' })
+  const [customer, setCustomer] = useState<CustomerDraft>({
+    name: initialOrder?.customerName ?? '',
+    phone: initialOrder?.customerPhone ?? '',
+    address: initialOrder?.address ?? '',
+  })
+  const role = staff?.role ?? 'waiter'
+  const canBill = role === 'owner' || role === 'manager' || role === 'counter'
+  const canDiscount = canBill
+  const canViewMenu = canBill
 
   const order: Order | undefined = useMemo(
     () => findCurrentOrder(state, orderId, type, tableId),
@@ -170,32 +189,32 @@ export default function Orders({ nav, initialOrderId }: Readonly<{ nav: Nav; ini
 
   const items = filterMenuItems(state.items, categoryId, search)
 
-  function ensureOrder(): string {
-    if (order) return order.id
-    const created = blankOrder(state, type, type === 'dine-in' ? tableId : null, staff?.id ?? 'system')
-    created.customerName = customer.name
-    created.customerPhone = customer.phone
-    created.address = customer.address
-    update(
-      (draft) => {
-        draft.orders = [created, ...draft.orders]
-        draft.nextOrderNumber += 1
-      },
-      { entity: 'orders', entityId: created.id, op: 'append', payload: created },
-    )
-    setOrderId(created.id)
-    return created.id
+  function blockedReason(): string | null {
+    if (order?.status === 'billed') return t('This bill is already made. New items cannot be added. Open the bill, or start a new order.', 'Is ka Bill ban chuka hai. Naye item nahi add ho sakte. Bill kholo, ya naya Order shuru karo.')
+    if (type === 'dine-in' && state.tables.length === 0) return t('No tables are set up, so dine-in cannot start. Ask the manager to add tables in Settings, or use Takeaway.', 'Koi Table set nahi hai, is liye yahin khana shuru nahi ho sakta. Manager se Settings mein Table add karwao, ya Parcel use karo.')
+    if (type === 'dine-in' && !tableId) return t('Choose a table first.', 'Pehle Table chuno.')
+    if (type === 'dine-in' && tableId && !order) {
+      const table = state.tables.find((tb) => tb.id === tableId)
+      if (table?.reserved) return t('This table is reserved. Remove the reserve from Tables first, then start the order.', 'Yeh Table reserve hai. Pehle Table se reserve khatam karo, phir Order shuru karo.')
+      if (table?.billRequested) return t('Bill was already requested for this table. A new order cannot start here yet.', 'Is Table ka Bill manga ja chuka hai. Yahan abhi naya Order shuru nahi ho sakta.')
+    }
+    return null
   }
 
-  function addLine(item: MenuItem, variantName = '', variantDelta = 0, modifiers: OrderLine['modifiers'] = [], note = '') {
-    const id = ensureOrder()
+  function addLine(item: MenuItem, variantName = '', variantDelta = 0, modifiers: OrderLine['modifiers'] = [], note = '', qty = 1) {
+    const blocked = blockedReason()
+    if (blocked) {
+      setSentMessage(blocked)
+      setCartOpen(false)
+      return
+    }
     const line: OrderLine = {
       id: newId(),
       itemId: item.id,
       name: item.name,
       variantName,
       unitPricePaisa: item.pricePaisa + variantDelta,
-      qty: 1,
+      qty: Math.max(1, qty),
       modifiers,
       note,
       station: item.station,
@@ -203,19 +222,41 @@ export default function Orders({ nav, initialOrderId }: Readonly<{ nav: Nav; ini
       sentAt: null,
       round: 1,
     }
-    update(
-      (draft) => {
-        const target = draft.orders.find((o) => o.id === id)
-        if (!target) return
-        applyAddLine(target, line, item.id, variantName, modifiers, note)
-      },
-      { entity: 'orders', entityId: id, op: 'upsert', payload: { id, addedLine: line } },
-    )
+    if (order) {
+      const existingId = order.id
+      update(
+        (draft) => {
+          const target = draft.orders.find((o) => o.id === existingId)
+          if (!target || target.status === 'billed' || target.status === 'paid' || target.status === 'void') return
+          applyAddLine(target, line, item.id, variantName, modifiers, note)
+        },
+        { entity: 'orders', entityId: existingId, op: 'upsert', payload: { id: existingId, addedLine: line } },
+      )
+    } else {
+      const created = blankOrder(state, type, type === 'dine-in' ? tableId : null, staff?.id ?? 'system')
+      created.customerName = customer.name
+      created.customerPhone = customer.phone
+      created.address = customer.address
+      applyAddLine(created, line, item.id, variantName, modifiers, note)
+      update(
+        (draft) => {
+          draft.orders = [created, ...draft.orders]
+          draft.nextOrderNumber += 1
+        },
+        { entity: 'orders', entityId: created.id, op: 'append', payload: created },
+      )
+      setOrderId(created.id)
+    }
     setSentMessage('')
   }
 
   function changeQty(lineId: string, delta: number) {
     if (!order) return
+    const line = order.lines.find((l) => l.id === lineId)
+    if (line?.sentAt) {
+      setSentMessage(t('Sent items are locked. Add a new item instead, the kitchen already has this round.', 'Bheje gaye item band hain. Naya item add karo, yeh round Kitchen ke paas ja chuka hai.'))
+      return
+    }
     update((draft) => {
       applyQtyChange(draft.orders, order.id, lineId, delta)
     })
@@ -245,14 +286,58 @@ export default function Orders({ nav, initialOrderId }: Readonly<{ nav: Nav; ini
     })
   }
 
-  function applyDiscount(discount: DiscountInput, byName: string) {
-    if (!order) return
-    update((draft) => {
-      applyOrderDiscount(draft.orders, order.id, discount, staff?.id ?? 'system', byName)
-    })
-    audit('discount', `Order ${order.number} discount ${discount.type} ${discount.value} approved by ${byName}`)
+  function applyDiscount(discount: DiscountInput, byName: string, managerApproved = false) {
+    if (!order || !canDiscount) return
+    const entry = {
+      id: newId(),
+      at: nowIso(),
+      byStaffId: staff?.id ?? 'system',
+      action: 'discount',
+      detail: `Order ${order.number} discount ${discount.type} ${discount.value} approved by ${byName}`,
+      reason: '',
+    }
+    update(
+      (draft) => {
+        applyOrderDiscount(draft.orders, order.id, discount, staff?.id ?? 'system', byName, managerApproved)
+        draft.audit = [entry, ...draft.audit].slice(0, 1000)
+      },
+      { entity: 'audit_entries', entityId: entry.id, op: 'append', payload: entry },
+    )
     setDiscountOpen(false)
     setPinForDiscount(false)
+  }
+
+  function removeDiscount() {
+    if (!order || !canDiscount) return
+    const entry = {
+      id: newId(),
+      at: nowIso(),
+      byStaffId: staff?.id ?? 'system',
+      action: 'discount-removed',
+      detail: `Order ${order.number} discount removed`,
+      reason: '',
+    }
+    update(
+      (draft) => {
+        const target = draft.orders.find((o) => o.id === order.id)
+        if (target) target.discount = null
+        draft.audit = [entry, ...draft.audit].slice(0, 1000)
+      },
+      { entity: 'audit_entries', entityId: entry.id, op: 'append', payload: entry },
+    )
+  }
+
+  function requestBill() {
+    if (!order || order.type !== 'dine-in' || !order.tableId) {
+      setSentMessage(t('Bill request sent to counter. Counter will make the bill.', 'Bill ki darkhwast counter ko bhej di. Counter Bill banayega.'))
+      return
+    }
+    const targetTableId = order.tableId
+    update((draft) => {
+      const table = draft.tables.find((tb) => tb.id === targetTableId)
+      if (table) table.billRequested = true
+    })
+    setSentMessage(t('Bill requested. Counter will make the bill.', 'Bill manga gaya hai. Counter Bill banayega.'))
   }
 
   function handleDiscountSubmit(discount: DiscountInput) {
@@ -262,6 +347,45 @@ export default function Orders({ nav, initialOrderId }: Readonly<{ nav: Nav; ini
       setPinForDiscount(true)
     } else {
       applyDiscount(discount, staff?.name ?? 'counter')
+    }
+  }
+
+  function handleCustomerChange(next: CustomerDraft) {
+    setCustomer(next)
+    if (order && order.status !== 'billed') {
+      const existingId = order.id
+      update((draft) => {
+        const target = draft.orders.find((o) => o.id === existingId)
+        if (!target) return
+        target.customerName = next.name
+        target.customerPhone = next.phone
+        target.address = next.address
+      })
+    }
+  }
+
+  function selectOpenOrder(open: Order) {
+    setOrderId(open.id)
+    setType(open.type)
+    setTableId(open.tableId)
+    setCustomer({ name: open.customerName, phone: open.customerPhone, address: open.address })
+    setSentMessage('')
+  }
+
+  function selectTable(id: string) {
+    setTableId(id)
+    setOrderId(null)
+    setSentMessage('')
+    try {
+      sessionStorage.setItem('meztap-selected-table', id)
+    } catch {
+      // Session storage can be unavailable, selection still works.
+    }
+    const table = state.tables.find((tb) => tb.id === id)
+    if (table?.reserved && !openOrderForTable(state, id)) {
+      setSentMessage(t('This table is reserved. A new order cannot start here until the reserve is removed from Tables.', 'Yeh Table reserve hai. Jab tak Table se reserve khatam na ho, yahan naya Order shuru nahi ho sakta.'))
+    } else if (table?.billRequested) {
+      setSentMessage(t('Bill was requested for this table.', 'Is Table ka Bill manga gaya hai.'))
     }
   }
 
@@ -278,9 +402,13 @@ export default function Orders({ nav, initialOrderId }: Readonly<{ nav: Nav; ini
       sentMessage={sentMessage}
       onChangeQty={changeQty}
       onHold={holdOrder}
+      canDiscount={canDiscount}
+      canBill={canBill}
       onDiscount={() => setDiscountOpen(true)}
+      onRemoveDiscount={removeDiscount}
       onSendToKitchen={sendToKitchen}
       onOpenBill={(id) => nav.go('bill', id)}
+      onRequestBill={requestBill}
     />
   )
 
@@ -292,26 +420,35 @@ export default function Orders({ nav, initialOrderId }: Readonly<{ nav: Nav; ini
           tables={state.tables}
           tableId={tableId}
           customer={customer}
-          hasOpenOrder={(id) => Boolean(openOrderForTable(state, id))}
+          tableMark={(id) => {
+            const table = state.tables.find((tb) => tb.id === id)
+            if (table?.billRequested) return t('Bill manga hai', 'Bill manga hai')
+            if (table?.reserved && !openOrderForTable(state, id)) return t('Reserved', 'Reserve hai')
+            if (openOrderForTable(state, id)) return '*'
+            return ''
+          }}
           onSelectType={(nextType) => {
             setType(nextType)
             setOrderId(null)
+            setSentMessage('')
+            if (nextType !== 'dine-in') setCustomer({ name: '', phone: '', address: '' })
           }}
-          onSelectTable={(id) => {
-            setTableId(id)
-            setOrderId(null)
-          }}
-          onCustomerChange={setCustomer}
+          onSelectTable={selectTable}
+          onCustomerChange={handleCustomerChange}
         />
 
-        <HeldOrders
-          held={held}
-          onSelect={(o) => {
-            setOrderId(o.id)
-            setType(o.type)
-            setTableId(o.tableId)
-          }}
+        <HeldOrders held={held} onSelect={selectOpenOrder} />
+        <OpenTakeawayOrders
+          orders={state.orders.filter((o) => o.type !== 'dine-in' && (o.status === 'open' || o.status === 'held' || o.status === 'billed'))}
+          activeId={order?.id ?? null}
+          onSelect={selectOpenOrder}
         />
+        {type === 'dine-in' && state.tables.length === 0 ? (
+          <p className="mt-3 rounded-xl bg-amber-brand/25 p-3 text-sm font-semibold">
+            {t('No tables are set up, so dine-in cannot start. Ask the manager to add tables in Settings, or use Takeaway.', 'Koi Table set nahi hai, is liye yahin khana shuru nahi ho sakta. Manager se Settings mein Table add karwao, ya Parcel use karo.')}
+          </p>
+        ) : null}
+        {sentMessage && !cartOpen ? <p className="mt-3 rounded-xl bg-mez/10 p-3 text-sm font-semibold text-mez">{sentMessage}</p> : null}
 
         <div className="mt-4 flex gap-2">
           <input className={inputClass} placeholder={t('Search items', 'Item dhundo')} value={search} onChange={(e) => setSearch(e.target.value)} aria-label={t('Search items', 'Item dhundo')} />
@@ -320,9 +457,15 @@ export default function Orders({ nav, initialOrderId }: Readonly<{ nav: Nav; ini
 
         <ItemGrid
           items={items}
-          onAdd={(item) => addLine(item)}
-          onOptions={setOptionsItem}
-          onOpenMenu={() => nav.go('menu')}
+          onOptions={(item) => {
+            const blocked = blockedReason()
+            if (blocked) {
+              setSentMessage(blocked)
+              return
+            }
+            setOptionsItem(item)
+          }}
+          onOpenMenu={canViewMenu ? () => nav.go('menu') : undefined}
         />
       </section>
 
@@ -336,8 +479,8 @@ export default function Orders({ nav, initialOrderId }: Readonly<{ nav: Nav; ini
         onCloseCart={() => setCartOpen(false)}
         optionsItem={optionsItem}
         onCloseOptions={() => setOptionsItem(null)}
-        onAddOptions={(item, variantName, variantDelta, modifiers, note) => {
-          addLine(item, variantName, variantDelta, modifiers, note)
+        onAddOptions={(item, variantName, variantDelta, modifiers, note, qty) => {
+          addLine(item, variantName, variantDelta, modifiers, note, qty)
           setOptionsItem(null)
         }}
         discountOpen={discountOpen}
@@ -347,7 +490,7 @@ export default function Orders({ nav, initialOrderId }: Readonly<{ nav: Nav; ini
         pinForDiscount={pinForDiscount}
         pendingDiscount={pendingDiscount}
         onClosePin={() => setPinForDiscount(false)}
-        onPinOk={(discount, name) => applyDiscount(discount, name)}
+        onPinOk={(discount, name) => applyDiscount(discount, name, true)}
       />
     </div>
   )
@@ -359,7 +502,7 @@ function TargetSelector(
     tables: CafeTable[]
     tableId: string | null
     customer: CustomerDraft
-    hasOpenOrder: (tableId: string) => boolean
+    tableMark: (tableId: string) => string
     onSelectType: (type: OrderType) => void
     onSelectTable: (tableId: string) => void
     onCustomerChange: (customer: CustomerDraft) => void
@@ -379,12 +522,15 @@ function TargetSelector(
 
       {type === 'dine-in' ? (
         <div className="mt-3 flex gap-2 overflow-x-auto pb-1" aria-label={t('Table', 'Table')}>
-          {tables.map((table) => (
-            <Chip key={table.id} active={tableId === table.id} onClick={() => props.onSelectTable(table.id)}>
-              {table.name}
-              {props.hasOpenOrder(table.id) ? ' *' : ''}
-            </Chip>
-          ))}
+          {tables.map((table) => {
+            const mark = props.tableMark(table.id)
+            return (
+              <Chip key={table.id} active={tableId === table.id} onClick={() => props.onSelectTable(table.id)}>
+                {table.name}
+                {mark ? `, ${mark}` : ''}
+              </Chip>
+            )
+          })}
         </div>
       ) : (
         <div className="mt-3 grid gap-2 sm:grid-cols-3">
@@ -414,6 +560,23 @@ function HeldOrders(props: Readonly<{ held: Order[]; onSelect: (order: Order) =>
   )
 }
 
+function OpenTakeawayOrders(props: Readonly<{ orders: Order[]; activeId: string | null; onSelect: (order: Order) => void }>) {
+  const { t } = useLang()
+  if (!props.orders.length) return null
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2">
+      <span className="text-sm font-semibold">{t('Open parcel, delivery, phone:', 'Khulay Parcel, Delivery, Phone:')}</span>
+      {props.orders.map((o) => (
+        <Chip key={o.id} active={props.activeId === o.id} onClick={() => props.onSelect(o)}>
+          {orderTypeLabel(o.type, t)} {o.number}
+          {o.customerName ? `, ${o.customerName}` : ''}, {formatRs(subtotalPaisa(o.lines))}
+          {o.status === 'billed' ? `, ${t('Bill made', 'Bill ban gaya')}` : ''}
+        </Chip>
+      ))}
+    </div>
+  )
+}
+
 function CategoryChips(props: Readonly<{ categories: Category[]; categoryId: string; onSelect: (categoryId: string) => void }>) {
   const { t } = useLang()
   return (
@@ -429,16 +592,15 @@ function CategoryChips(props: Readonly<{ categories: Category[]; categoryId: str
 function ItemGrid(
   props: Readonly<{
     items: MenuItem[]
-    onAdd: (item: MenuItem) => void
     onOptions: (item: MenuItem) => void
-    onOpenMenu: () => void
+    onOpenMenu?: () => void
   }>,
 ) {
   const { t } = useLang()
   if (props.items.length === 0) {
     return (
       <div className="mt-6">
-        <EmptyState title={t('No items here', 'Yahan koi item nahi')} text={t('Add items in Menu, or clear the search.', 'Menu mein item add karo, ya search saaf karo.')} action={<GhostButton onClick={props.onOpenMenu}>{t('Open Menu', 'Menu kholo')}</GhostButton>} />
+        <EmptyState title={t('No items here', 'Yahan koi item nahi')} text={t('Add items in Menu, or clear the search.', 'Menu mein item add karo, ya search saaf karo.')} action={props.onOpenMenu ? <GhostButton onClick={props.onOpenMenu}>{t('Open Menu', 'Menu kholo')}</GhostButton> : undefined} />
       </div>
     )
   }
@@ -449,7 +611,7 @@ function ItemGrid(
           key={item.id}
           type="button"
           className="min-h-24 rounded-3xl bg-white p-4 text-left shadow-sm transition active:scale-[0.99]"
-          onClick={() => (item.variants.length || item.modifiers.length ? props.onOptions(item) : props.onAdd(item))}
+          onClick={() => props.onOptions(item)}
         >
           {item.isDeal ? <span className="mb-1 inline-block rounded-full bg-amber-brand px-2 py-0.5 text-xs font-extrabold text-ink">{t('Deal', 'Deal')}</span> : null}
           <span className="block text-base font-bold leading-snug">{item.name}</span>
@@ -478,11 +640,15 @@ function CartLine(props: Readonly<{ line: OrderLine; onChangeQty: (lineId: strin
         </div>
         <p className="money text-[15px] font-bold">{formatRs(lineTotalPaisa(line))}</p>
       </div>
-      <div className="mt-2 flex items-center gap-2">
-        <button type="button" aria-label={t('Remove one', 'Ek kam karo')} className="min-h-12 min-w-12 rounded-full bg-cream text-lg font-bold" onClick={() => props.onChangeQty(line.id, -1)}>-</button>
-        <span className="money min-w-8 text-center font-bold">{line.qty}</span>
-        <button type="button" aria-label={t('Add one', 'Ek aur add karo')} className="min-h-12 min-w-12 rounded-full bg-cream text-lg font-bold" onClick={() => props.onChangeQty(line.id, 1)}>+</button>
-      </div>
+      {line.sentAt ? (
+        <p className="mt-2 text-xs font-semibold text-muted-brand">{t('Sent to kitchen, quantity is locked.', 'Kitchen mein bhej diya, tadaad band hai.')} {t('Quantity', 'Tadaad')}: {line.qty}</p>
+      ) : (
+        <div className="mt-2 flex items-center gap-2">
+          <button type="button" aria-label={t('Remove one', 'Ek kam karo')} className="min-h-12 min-w-12 rounded-full bg-cream text-lg font-bold" onClick={() => props.onChangeQty(line.id, -1)}>-</button>
+          <span className="money min-w-8 text-center font-bold">{line.qty}</span>
+          <button type="button" aria-label={t('Add one', 'Ek aur add karo')} className="min-h-12 min-w-12 rounded-full bg-cream text-lg font-bold" onClick={() => props.onChangeQty(line.id, 1)}>+</button>
+        </div>
+      )}
     </li>
   )
 }
@@ -509,9 +675,13 @@ function CartPanel(
     sentMessage: string
     onChangeQty: (lineId: string, delta: number) => void
     onHold: () => void
+    canDiscount: boolean
+    canBill: boolean
     onDiscount: () => void
+    onRemoveDiscount: () => void
     onSendToKitchen: () => void
     onOpenBill: (orderId: string) => void
+    onRequestBill: () => void
   }>,
 ) {
   const { order, totals } = props
@@ -531,15 +701,26 @@ function CartPanel(
       )}
       {totals && hasLines ? <CartTotals totals={totals} /> : null}
       <div className="mt-4 grid grid-cols-2 gap-2">
-        <GhostButton disabled={!order} onClick={props.onHold}>{order?.status === 'held' ? t('Recall order', 'Order wapas lao') : t('Hold order', 'Order roko')}</GhostButton>
-        <GhostButton disabled={!hasLines} onClick={props.onDiscount}>{t('Discount', 'Discount')}</GhostButton>
+        <GhostButton disabled={!order || order.status === 'billed'} onClick={props.onHold}>{order?.status === 'held' ? t('Recall order', 'Order wapas lao') : t('Hold order', 'Order roko')}</GhostButton>
+        {props.canDiscount ? (
+          <GhostButton disabled={!hasLines || order?.status === 'billed'} onClick={props.onDiscount}>{t('Discount', 'Discount')}</GhostButton>
+        ) : null}
+        {props.canDiscount && order?.discount ? (
+          <GhostButton disabled={order.status === 'billed'} onClick={props.onRemoveDiscount}>{t('Remove discount', 'Discount hatao')}</GhostButton>
+        ) : null}
       </div>
       <PrimaryButton className="mt-2 w-full" disabled={!hasLines} onClick={props.onSendToKitchen}>
         {t('Send to Kitchen', 'Kitchen mein bhejo')}
       </PrimaryButton>
-      <GhostButton className="mt-2 w-full" disabled={!hasLines} onClick={() => order && props.onOpenBill(order.id)}>
-        {t('Open bill', 'Bill kholo')}
-      </GhostButton>
+      {props.canBill ? (
+        <GhostButton className="mt-2 w-full" disabled={!hasLines} onClick={() => order && props.onOpenBill(order.id)}>
+          {t('Open bill', 'Bill kholo')}
+        </GhostButton>
+      ) : (
+        <GhostButton className="mt-2 w-full" disabled={!hasLines} onClick={props.onRequestBill}>
+          {t('Request bill from counter', 'Counter se Bill mango')}
+        </GhostButton>
+      )}
       {props.sentMessage ? <p className="mt-3 rounded-xl bg-mez/10 p-3 text-sm font-semibold text-mez">{props.sentMessage}</p> : null}
     </div>
   )
@@ -566,7 +747,7 @@ function OrderSheets(
     onCloseCart: () => void
     optionsItem: MenuItem | null
     onCloseOptions: () => void
-    onAddOptions: (item: MenuItem, variantName: string, variantDelta: number, modifiers: OrderLine['modifiers'], note: string) => void
+    onAddOptions: (item: MenuItem, variantName: string, variantDelta: number, modifiers: OrderLine['modifiers'], note: string, qty: number) => void
     discountOpen: boolean
     subtotal: number
     onCloseDiscount: () => void
@@ -591,7 +772,7 @@ function OrderSheets(
         <OptionsSheet
           item={optionsItem}
           onClose={props.onCloseOptions}
-          onAdd={(variantName, variantDelta, modifiers, note) => props.onAddOptions(optionsItem, variantName, variantDelta, modifiers, note)}
+          onAdd={(variantName, variantDelta, modifiers, note, qty) => props.onAddOptions(optionsItem, variantName, variantDelta, modifiers, note, qty)}
         />
       ) : null}
 
@@ -614,16 +795,17 @@ function OptionsSheet(
   props: Readonly<{
     item: MenuItem
     onClose: () => void
-    onAdd: (variantName: string, variantDelta: number, modifiers: OrderLine['modifiers'], note: string) => void
+    onAdd: (variantName: string, variantDelta: number, modifiers: OrderLine['modifiers'], note: string, qty: number) => void
   }>,
 ) {
   const { t } = useLang()
   const [variantId, setVariantId] = useState(props.item.variants[0]?.id ?? '')
   const [modifierIds, setModifierIds] = useState<string[]>([])
   const [note, setNote] = useState('')
+  const [qty, setQty] = useState(1)
   const variant = props.item.variants.find((v) => v.id === variantId)
   const modifiers = props.item.modifiers.filter((m) => modifierIds.includes(m.id))
-  const total = props.item.pricePaisa + (variant?.priceDeltaPaisa ?? 0) + modifiers.reduce((s, m) => s + m.priceDeltaPaisa, 0)
+  const total = (props.item.pricePaisa + (variant?.priceDeltaPaisa ?? 0) + modifiers.reduce((s, m) => s + m.priceDeltaPaisa, 0)) * qty
 
   return (
     <Sheet title={props.item.name} onClose={props.onClose}>
@@ -655,6 +837,12 @@ function OptionsSheet(
           </div>
         </div>
       ) : null}
+      <div className="mb-4 flex items-center gap-3">
+        <span className="text-sm font-bold">{t('Quantity', 'Tadaad')}</span>
+        <button type="button" aria-label={t('One less', 'Ek kam')} className="min-h-12 min-w-12 rounded-full bg-white text-lg font-bold" onClick={() => setQty(Math.max(1, qty - 1))}>-</button>
+        <span className="money min-w-8 text-center text-lg font-extrabold">{qty}</span>
+        <button type="button" aria-label={t('One more', 'Ek aur')} className="min-h-12 min-w-12 rounded-full bg-white text-lg font-bold" onClick={() => setQty(Math.min(99, qty + 1))}>+</button>
+      </div>
       <Field label={t('Note for kitchen', 'Kitchen ke liye note')}>
         <input className={inputClass} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('For example, kam mirch', 'Masalan, kam mirch')} />
       </Field>
@@ -666,6 +854,7 @@ function OptionsSheet(
             variant?.priceDeltaPaisa ?? 0,
             modifiers.map((m) => ({ name: m.name, priceDeltaPaisa: m.priceDeltaPaisa })),
             note.trim(),
+            qty,
           )
         }
       >
@@ -682,6 +871,7 @@ function DiscountSheet(
   const [type, setType] = useState<'percent' | 'amount'>('percent')
   const [value, setValue] = useState('')
   const numeric = Number(value) || 0
+  const overMax = type === 'percent' ? numeric > 100 : Math.round(numeric * 100) > props.subtotal
   return (
     <Sheet title={t('Discount', 'Discount')} onClose={props.onClose}>
       <div className="mb-3 flex gap-2">
@@ -691,9 +881,16 @@ function DiscountSheet(
       <Field label={type === 'percent' ? t('Discount percent', 'Discount feesad') : t('Discount amount in Rs', 'Discount ki raqam Rs mein')} hint={`${t('Subtotal', 'Items ka total')} ${formatRs(props.subtotal)}. ${t('Above the counter limit, a manager PIN is asked.', 'Counter ki limit se zyada ho to manager ka PIN manga jayega.')}`}>
         <input className={inputClass} inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} />
       </Field>
+      {overMax ? (
+        <p className="mt-2 text-sm font-semibold text-chili">
+          {type === 'percent'
+            ? t('Discount cannot be more than 100 percent.', 'Discount 100 feesad se zyada nahi ho sakta.')
+            : t('Discount cannot be more than the subtotal.', 'Discount items ke total se zyada nahi ho sakta.')}
+        </p>
+      ) : null}
       <PrimaryButton
         className="mt-4 w-full"
-        disabled={numeric <= 0}
+        disabled={numeric <= 0 || overMax}
         onClick={() => props.onSubmit({ type, value: type === 'amount' ? Math.round(numeric * 100) : numeric })}
       >
         {t('Apply discount', 'Discount lagao')}

@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react'
-import { PinRateLimiter, verifyPin } from '../lib/pin'
+import { useEffect, useState, type ReactNode } from 'react'
+import { getPinLimiter, verifyPin } from '../lib/pin'
 import { useLang } from '../lib/i18n'
 import { useStore } from '../store/state'
 import type { Role } from '../types'
@@ -41,12 +41,14 @@ export function GhostButton(props: Readonly<{ children: ReactNode; onClick?: () 
   )
 }
 
-export function Chip(props: Readonly<{ children: ReactNode; active?: boolean; onClick?: () => void }>) {
+export function Chip(props: Readonly<{ children: ReactNode; active?: boolean; onClick?: () => void; disabled?: boolean }>) {
   return (
     <button
       type="button"
+      aria-pressed={Boolean(props.active)}
+      disabled={props.disabled}
       onClick={props.onClick}
-      className={`min-h-12 shrink-0 rounded-full px-4 text-sm font-semibold ${
+      className={`min-h-12 shrink-0 rounded-full px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40 ${
         props.active ? 'bg-deep text-cream' : 'border border-deep/15 bg-white text-ink'
       }`}
     >
@@ -70,10 +72,21 @@ export const inputClass =
 
 export function Sheet(props: Readonly<{ title: string; onClose: () => void; children: ReactNode }>) {
   const { t } = useLang()
+  const { onClose } = props
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
   return (
     <dialog
       open
       aria-label={props.title}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
       className="fixed inset-0 z-50 m-0 flex h-full max-h-none w-full max-w-none items-end justify-center border-0 bg-deep/50 p-0 text-inherit sm:items-center sm:p-4"
     >
       <div className="max-h-[92svh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-cream p-5 shadow-xl sm:rounded-3xl">
@@ -99,15 +112,15 @@ export function EmptyState(props: Readonly<{ title: string; text: string; action
   )
 }
 
-const limiter = new PinRateLimiter()
+const limiter = getPinLimiter()
 
 /** Ask for a manager or owner PIN. Calls onOk only after a correct PIN. */
-export function ManagerPinSheet(props: Readonly<{ title: string; onClose: () => void; onOk: (staffName: string) => void }>) {
+export function ManagerPinSheet(props: Readonly<{ title: string; onClose: () => void; onOk: (staffName: string) => void; ownerOnly?: boolean }>) {
   const { t } = useLang()
   const { state } = useStore()
   const [pin, setPin] = useState('')
   const [error, setError] = useState('')
-  const managers = state.staff.filter((s) => s.active && (s.role === 'owner' || s.role === 'manager'))
+  const managers = state.staff.filter((s) => s.active && (props.ownerOnly ? s.role === 'owner' : s.role === 'owner' || s.role === 'manager'))
 
   async function submit() {
     if (limiter.locked) {
@@ -128,8 +141,8 @@ export function ManagerPinSheet(props: Readonly<{ title: string; onClose: () => 
 
   return (
     <Sheet title={props.title} onClose={props.onClose}>
-      <p className="mb-3 text-sm text-muted-brand">{t('A manager or owner PIN is needed for this.', 'Is ke liye manager ya malik ka PIN chahiye.')}</p>
-      <Field label={t('Manager PIN', 'Manager ka PIN')}>
+      <p className="mb-3 text-sm text-muted-brand">{props.ownerOnly ? t('The owner PIN is needed for this. This cannot be undone.', 'Is ke liye Malik ka PIN chahiye. Yeh wapas nahi hoga.') : t('A manager or owner PIN is needed for this.', 'Is ke liye manager ya Malik ka PIN chahiye.')}</p>
+      <Field label={props.ownerOnly ? t('Owner PIN', 'Malik ka PIN') : t('Manager PIN', 'Manager ka PIN')}>
         <input
           className={inputClass}
           inputMode="numeric"
@@ -137,7 +150,7 @@ export function ManagerPinSheet(props: Readonly<{ title: string; onClose: () => 
           maxLength={4}
           type="password"
           value={pin}
-          onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
+          onChange={(e) => { setPin(e.target.value.replace(/\D/g, '')); setError('') }}
           placeholder={t('4 digit PIN', '4 number ka PIN')}
         />
       </Field>

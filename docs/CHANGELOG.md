@@ -14,7 +14,8 @@
 2. 22 December 2026, Phase 1 build
 3. 22 December 2026, SonarCloud quality gate fix
 4. 22 December 2026, Roman Urdu default with English toggle
-5. Change log
+5. 23 December 2026, end-to-end testing fix round
+6. Change log
 
 ## 1. How this changelog works
 
@@ -65,8 +66,10 @@ Analysis scope is now declared in `sonar-project.properties` at the repo root. S
 
 App text is now Roman Urdu by default, with an English toggle in Settings and on the sign-in and setup screens. The choice is stored on the device, so each phone can differ. Cafe-standard words stay English in both languages: Order, Table, Kitchen, Bill, Menu, Cash, Card, Discount, and Hisaab stays Hisaab. Printed receipts and KOTs are unchanged. Documentation stays English. Recorded as Decisions D-21, closing OD-03.
 
-## 5. Change log
+## 5. 23 December 2026, end-to-end testing fix round
+6. Change log
 
 | Version | Date | Change |
 | --- | --- | --- |
 | 1.0 | 22 December 2026 | Changelog started with the Phase 1 build entry |
+| 1.1 | 23 December 2026 | End-to-end testing fix round entry added |
